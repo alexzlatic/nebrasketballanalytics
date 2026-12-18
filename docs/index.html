@@ -9,10 +9,10 @@
 <meta property="og:description" content="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/site.css?v=6bcbb345ae">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"stints": "data/stints.json", "shots": "data/shots.json", "meta": "data/meta.json"}, "params": {}};</script>
-<script src="assets/charts.js"></script>
+<script src="assets/charts.js?v=02c715580e"></script>
 </head>
 <body>
 <header class="site-header">
@@ -118,7 +118,7 @@
           .attr('d', line([[0, BASE], [50, BASE], [50, TOPY], [0, TOPY]]) + 'Z' + line(inside) + 'Z');
         defs.append('clipPath').attr('id', uid + 'court').append('rect').attr('x', 0).attr('y', 0).attr('width', 50).attr('height', H);
         // Court lines
-        const g = svg.append('g').attr('class', 'court-lines');
+        const g = svg.append('g').attr('class', 'court-lines').attr('fill', 'none').attr('stroke', '#c9cfd6');
         g.append('path').attr('d', line([[25 - CX, BASE], [25 - CX, cornerY], ...arc(R3, Math.PI - a0, a0), [25 + CX, cornerY], [25 + CX, BASE]]));
         g.append('rect').attr('x', 19).attr('y', sy(13.75)).attr('width', 12).attr('height', 13.75 - BASE);
         g.append('path').attr('d', line(arc(6, 0, Math.PI, 25, 13.75, 40)));
@@ -142,7 +142,7 @@
           ['Top 3', line([[xAt(112.5, 5), 5], [xAt(67.5, 5), 5], [xAt(67.5, TOPY), TOPY], [xAt(112.5, TOPY), TOPY]]) + 'Z', 'out', 'nonzero'],
           ['Right wing 3', line([[xAt(67.5, 5), 5], [50, 5], [50, TOPY], [xAt(67.5, TOPY), TOPY]]) + 'Z', 'out', 'nonzero'],
         ];
-        const zones = zg.selectAll('path').data(shapes).join('path').attr('class', 'court-zone')
+        const zones = zg.selectAll('path').data(shapes).join('path').attr('class', 'court-zone').attr('fill', 'transparent')
           .attr('d', (d) => d[1]).attr('clip-path', (d) => `url(#${uid}${d[2]})`).attr('fill-rule', (d) => d[3])
           .attr('tabindex', 0).attr('role', 'button').attr('aria-label', (d) => `${d[0]}: show how this zone shoots`);
         const readout = d3.select(el).append('div').attr('class', 'readout').attr('aria-live', 'polite');

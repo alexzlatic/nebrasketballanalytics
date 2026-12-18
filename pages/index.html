@@ -91,7 +91,7 @@
           .attr('d', line([[0, BASE], [50, BASE], [50, TOPY], [0, TOPY]]) + 'Z' + line(inside) + 'Z');
         defs.append('clipPath').attr('id', uid + 'court').append('rect').attr('x', 0).attr('y', 0).attr('width', 50).attr('height', H);
         // Court lines
-        const g = svg.append('g').attr('class', 'court-lines');
+        const g = svg.append('g').attr('class', 'court-lines').attr('fill', 'none').attr('stroke', '#c9cfd6');
         g.append('path').attr('d', line([[25 - CX, BASE], [25 - CX, cornerY], ...arc(R3, Math.PI - a0, a0), [25 + CX, cornerY], [25 + CX, BASE]]));
         g.append('rect').attr('x', 19).attr('y', sy(13.75)).attr('width', 12).attr('height', 13.75 - BASE);
         g.append('path').attr('d', line(arc(6, 0, Math.PI, 25, 13.75, 40)));
@@ -115,7 +115,7 @@
           ['Top 3', line([[xAt(112.5, 5), 5], [xAt(67.5, 5), 5], [xAt(67.5, TOPY), TOPY], [xAt(112.5, TOPY), TOPY]]) + 'Z', 'out', 'nonzero'],
           ['Right wing 3', line([[xAt(67.5, 5), 5], [50, 5], [50, TOPY], [xAt(67.5, TOPY), TOPY]]) + 'Z', 'out', 'nonzero'],
         ];
-        const zones = zg.selectAll('path').data(shapes).join('path').attr('class', 'court-zone')
+        const zones = zg.selectAll('path').data(shapes).join('path').attr('class', 'court-zone').attr('fill', 'transparent')
           .attr('d', (d) => d[1]).attr('clip-path', (d) => `url(#${uid}${d[2]})`).attr('fill-rule', (d) => d[3])
           .attr('tabindex', 0).attr('role', 'button').attr('aria-label', (d) => `${d[0]}: show how this zone shoots`);
         const readout = d3.select(el).append('div').attr('class', 'readout').attr('aria-live', 'polite');
