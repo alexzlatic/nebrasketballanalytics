@@ -144,7 +144,32 @@ document.addEventListener('DOMContentLoaded', () => {
     .then((r) => r.json())
     .then((m) => {
       const t = new Date(m.updated);
-      el.textContent = `Data through ${m.games.length} games · updated ${t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} · source: ${m.source}`;
+      el.textContent = `${m.games.length} games, updated ${t.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} from ${m.source}`;
     })
     .catch(() => { el.textContent = 'Data source: ESPN play-by-play'; });
+});
+
+/* Navigation: a scarlet bar that follows the pointer and rests under the current page. */
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('.site-nav');
+  const bar = nav && nav.querySelector('.site-nav-bar');
+  if (!nav || !bar) return;
+  const links = [...nav.querySelectorAll('a')];
+  const current = links.find((a) => a.getAttribute('aria-current') === 'page');
+  const moveTo = (a) => {
+    if (!a) { bar.style.width = '0px'; return; }
+    const pad = parseFloat(getComputedStyle(a).paddingLeft) || 0;
+    bar.style.width = Math.max(0, a.offsetWidth - pad * 2) + 'px';
+    bar.style.transform = `translateX(${a.offsetLeft + pad}px)`;
+  };
+  moveTo(current);
+  requestAnimationFrame(() => bar.classList.add('is-ready'));
+  links.forEach((a) => {
+    a.addEventListener('pointerenter', () => moveTo(a));
+    a.addEventListener('focus', () => moveTo(a));
+  });
+  nav.addEventListener('pointerleave', () => moveTo(current));
+  nav.addEventListener('focusout', (e) => { if (!nav.contains(e.relatedTarget)) moveTo(current); });
+  window.addEventListener('resize', () => moveTo(current));
+  if (document.fonts) document.fonts.ready.then(() => moveTo(current));
 });

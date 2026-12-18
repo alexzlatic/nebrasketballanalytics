@@ -6,16 +6,16 @@ import json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_NAME = "Nebrasketball Analytics"
-NAV = [("index.html", "Home"), ("onoff.html", "On/off ratings"), ("shots.html", "Shots &amp; assists"), ("about.html", "How it works")]
+NAV = [("onoff.html", "Ratings"), ("shots.html", "Shots"), ("about.html", "Method")]
 
 PAGES = {
     "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.",
-                       data={"stints": "data/stints.json", "meta": "data/meta.json"}, params={}),
+                       data={"stints": "data/stints.json", "shots": "data/shots.json", "meta": "data/meta.json"}, params={}),
     "onoff.html": dict(title="On/off ratings", desc="Nebraska's points per possession scored and allowed with each player on the floor, by game or for the season.",
                        data={"stints": "data/stints.json"}, params={"view": "season", "games": [], "gamesSet": False, "players": [], "playersSet": False}),
     "shots.html": dict(title="Shots & assists", desc="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.",
                        data={"shots": "data/shots.json"}, params={"side": "Nebraska", "shooter": "", "assister": "", "games": [], "gamesSet": False, "onc": [], "offc": []}),
-    "about.html": dict(title="How it works", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
+    "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 
 TEMPLATE = """<!doctype html>
@@ -28,6 +28,7 @@ TEMPLATE = """<!doctype html>
 <meta property="og:title" content="{full_title}">
 <meta property="og:description" content="{desc}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {site};</script>
@@ -36,8 +37,11 @@ TEMPLATE = """<!doctype html>
 <body>
 <header class="site-header">
   <div class="site-header-inner">
-    <a class="site-brand" href="index.html"><b>Nebrasketball</b> Analytics</a>
-    <nav class="site-nav" aria-label="Main">{nav}</nav>
+    <a class="site-brand" href="index.html" aria-label="Nebrasketball Analytics, home">
+      <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
+      <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main">{nav}<span class="site-nav-bar" aria-hidden="true"></span></nav>
   </div>
 </header>
 <main class="site-main" id="dash-root">
@@ -46,7 +50,7 @@ TEMPLATE = """<!doctype html>
 <footer class="site-footer">
   <div class="site-footer-inner">
     <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
-    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">How it works</a></span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
   </div>
 </footer>
 </body>

@@ -40,7 +40,7 @@ Needs Python 3.9+ and nothing else.
 - **Lineups** start from each game's listed starters and follow every substitution in the play-by-play.
 - **Possessions** are FGA − offensive rebounds + turnovers + 0.475 × FTA, counted while a player is on the floor.
 - **Season figures** add points and possessions across games before dividing, rather than averaging each game.
-- **Checks:** every game is compared with its box score (team shots, free throws, offensive rebounds, turnovers, and player minutes). Mismatches are listed in `docs/data/meta.json` and on the How it works page.
+- **Checks:** every game is compared with its box score (team shots, free throws, offensive rebounds, turnovers, and player minutes). Mismatches are listed in `docs/data/meta.json` and on the Method page.
 
 Data: ESPN's public college basketball feed. It isn't an official, documented API and can change without notice. If it breaks, the fetch step in `pipeline/update.py` is the only part to swap, for example for CollegeBasketballData.com.
 
