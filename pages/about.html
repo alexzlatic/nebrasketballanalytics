@@ -1,0 +1,48 @@
+<article class="prose" id="about">
+  <h1>How it works</h1>
+  <p>Everything on this site is calculated from the play-by-play of Nebraska's games, so every number can be traced back to individual plays.</p>
+
+  <h2>Where the data comes from</h2>
+  <p>A scheduled job checks for finished Nebraska games every few hours. It downloads each new game's play-by-play from ESPN's public college basketball feed, rebuilds the data files, and publishes them. The charts load those files directly, so they update with no manual step.</p>
+
+  <h2>Who was on the floor</h2>
+  <p>Each game starts from the five listed starters and follows every substitution in the play-by-play. Every play is then credited to the five Huskers on the court at that moment.</p>
+
+  <h2>Possessions and points per possession</h2>
+  <p>Possessions are estimated with the standard formula: field-goal attempts − offensive rebounds + turnovers + 0.475 × free-throw attempts. On/off ratings count Nebraska's possessions and points while a player was on the floor (offense) and the opponent's while he was on the floor (defense). Season numbers add up points and possessions across games before dividing, rather than averaging each game.</p>
+
+  <h2>Shot zones</h2>
+  <ul>
+    <li><b>Rim:</b> under 4 feet</li>
+    <li><b>Short 2:</b> 4 to 14 feet</li>
+    <li><b>Long 2:</b> 14 feet to the three-point line</li>
+    <li><b>Corner 3:</b> threes from the straight part of the line</li>
+    <li><b>Wing and top 3:</b> other threes, split by angle from the basket</li>
+  </ul>
+  <p>Shot locations are ESPN's coordinates, which match each shot's listed distance to within about half a foot. Left and right follow ESPN's coordinates. Free throws are not included in shot charts.</p>
+
+  <h2>Checks</h2>
+  <p>Every game's play-by-play totals (shots, free throws, offensive rebounds, turnovers) and every player's minutes are compared with the box score. Games where they disagree:</p>
+  <ul class="notes-list" data-draw="checks" data-source="meta"></ul>
+
+  <h2>Fine print</h2>
+  <p>This is an unofficial fan project and is not affiliated with the University of Nebraska or ESPN. Numbers are only as good as the play-by-play they come from.</p>
+</article>
+
+<script>
+  dash.draw('checks', (ul) => {
+    const m = dash.data('meta');
+    ul.replaceChildren();
+    if (m.status !== 'ok' || !m.data) { const li = document.createElement('li'); li.textContent = m.status === 'error' ? "Couldn't load the checks." : 'Loading…'; ul.appendChild(li); return; }
+    const byId = new Map((m.data.games || []).map((g) => [g.Game, g]));
+    const checks = m.data.checks || [];
+    if (!checks.length) { const li = document.createElement('li'); li.textContent = 'None: every game matches its box score.'; ul.appendChild(li); return; }
+    checks.forEach((c) => {
+      const g = byId.get(c.Game);
+      const li = document.createElement('li');
+      const when = g ? `${d3.timeFormat('%b %-d')(new Date(g.Date))} ${g.Site === 'Away' ? 'at' : 'vs'} ${g.Opponent}` : c.Opp;
+      li.textContent = `${when}: ${c.notes.join('; ')}`;
+      ul.appendChild(li);
+    });
+  });
+</script>

@@ -1,0 +1,58 @@
+name: Update data
+
+# Every three hours, look for newly finished Nebraska games, rebuild the data
+# files and commit them. GitHub Pages then republishes the site.
+# Run it by hand from the Actions tab with "Run workflow".
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      refetch:
+        description: "Download every game again instead of only new ones"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Keep downloaded games between runs so only new games are fetched.
+      - uses: actions/cache@v4
+        with:
+          path: pipeline/cache
+          key: espn-cache-${{ github.run_id }}
+          restore-keys: espn-cache-
+
+      - name: Rebuild data
+        run: |
+          if [ "${{ github.event.inputs.refetch }}" = "true" ]; then
+            python pipeline/update.py --refetch
+          else
+            python pipeline/update.py
+          fi
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --staged --quiet; then
+            echo "No new games."
+            exit 0
+          fi
+          git commit -m "Update data: $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push

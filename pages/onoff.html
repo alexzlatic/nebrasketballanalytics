@@ -1,0 +1,486 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .pp-wrap { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .pp-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .pp-lede { margin: 0; font-size: var(--cds-font-size-body); line-height: 1.5; max-width: 62em; }
+  .pp-lede b, .pp-lede span { font-variant-numeric: tabular-nums; }
+  .pp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .pp-card h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .pp-sub { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.45; }
+  .pp-bar { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+  .pp-ctl { display: inline-flex; gap: var(--cds-gap-sm); align-items: center; font-size: var(--cds-font-size-body); }
+  .pp-filters { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .pp-filter { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); }
+  .pp-filter > summary { cursor: pointer; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .pp-filter-count { color: var(--color-fg-muted); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .pp-quick { display: flex; gap: var(--cds-gap-sm); margin: var(--cds-gap-sm) 0; flex-wrap: wrap; }
+  .pp-btn { font: inherit; font-size: var(--cds-font-size-caption); background: transparent; color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 3px 10px; cursor: pointer; }
+  .pp-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+  .pp-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 16px; font-size: var(--cds-font-size-caption); }
+  .pp-checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .pp-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .pp-key { display: inline-flex; align-items: center; gap: 6px; }
+  .pp-sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .pp-chart { position: relative; min-height: 440px; }
+  .pp-chart svg { display: block; width: 100%; }
+  .pp-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .pp-chart .tick line, .pp-chart .domain { stroke: var(--cds-chart-axis); }
+  .pp-grid line { stroke: var(--cds-chart-grid); }
+  .pp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; }
+  .pp-tip-name { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+  .pp-tip-muted { color: var(--cds-text-secondary); }
+  .pp-tablewrap { overflow-x: auto; }
+  .pp-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .pp-table th, .pp-table td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .pp-table th:first-child, .pp-table td:first-child { text-align: left; }
+  .pp-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); vertical-align: bottom; }
+  .pp-sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+  .pp-sort:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 2px; }
+  .pp-sort::after { content: "↕"; opacity: 0.35; }
+  th[aria-sort="ascending"] .pp-sort::after { content: "↑"; opacity: 1; }
+  th[aria-sort="descending"] .pp-sort::after { content: "↓"; opacity: 1; }
+  th[aria-sort] .pp-sort { color: var(--color-fg); }
+  .pp-small td { color: var(--color-fg-muted); }
+  .pp-good { color: var(--color-ok); }
+  .pp-bad { color: var(--color-bad); }
+  .pp-fail { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-md) 0; }
+  .pp-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-md) 0; }
+  .pp-notes summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .pp-notes p { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; margin: var(--cds-gap-sm) 0 0; }
+</style>
+
+<div class="pp-wrap">
+  <h1 class="pp-title" id="title">Nebraska 2026–27: points per possession with each player on the floor</h1>
+  <p class="pp-lede" id="scope">Showing <b data-draw="scopeText" data-source="stints" class="dash-skeleton">—</b>.</p>
+  <p class="pp-lede" id="takeaway">Among Huskers with a regular share of the minutes in this view, Nebraska was best with <b data-draw="leadName" class="dash-skeleton">—</b> on the floor: <span data-draw="leadOff" class="dash-skeleton">—</span> points per possession scored, <span data-draw="leadDef" class="dash-skeleton">—</span> allowed, a net of <span data-draw="leadNet" class="dash-skeleton">—</span>.</p>
+
+  <section class="pp-card" id="controls">
+    <div class="pp-bar">
+      <label class="pp-ctl" for="pp-view">View
+        <select class="dash-select" id="pp-view" data-draw="viewPick" data-source="stints" aria-label="Season or a single game"></select>
+      </label>
+    </div>
+    <div class="pp-filters">
+      <details class="pp-filter" id="game-filter">
+        <summary>Games <span class="pp-filter-count" data-draw="gameCount">—</span></summary>
+        <div class="pp-quick">
+          <button type="button" class="pp-btn" data-pick="games" data-all="1">All games</button>
+          <button type="button" class="pp-btn" data-pick="games" data-all="0">Clear</button>
+        </div>
+        <div class="pp-checks" data-draw="gamePicks" data-source="stints" role="group" aria-label="Games to include"></div>
+      </details>
+      <details class="pp-filter" id="player-filter">
+        <summary>Players <span class="pp-filter-count" data-draw="playerCount">—</span></summary>
+        <div class="pp-quick">
+          <button type="button" class="pp-btn" data-pick="players" data-all="1">All players</button>
+          <button type="button" class="pp-btn" data-pick="players" data-all="0">Clear</button>
+        </div>
+        <div class="pp-checks" data-draw="playerPicks" data-source="stints" role="group" aria-label="Players to show"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="pp-card" id="chart-card" data-embeddable>
+    <h2 id="chart-heading">Points per possession scored and allowed with each player on the floor</h2>
+    <p class="pp-sub">Each row is one player. The gap between the dots is the net rating. Faded rows were on the floor for under 20% of Nebraska's possessions in this view.</p>
+    <div class="pp-bar">
+      <label class="pp-ctl" for="pp-sortby">Sort by
+        <select class="dash-select" id="pp-sortby" aria-label="Sort players by">
+          <option value="Net PPP">Net PPP</option>
+          <option value="Off PPP">Offensive PPP</option>
+          <option value="Def PPP">Defensive PPP (allowed)</option>
+          <option value="Minutes">Minutes</option>
+          <option value="Plus-minus">Plus-minus</option>
+          <option value="Off poss">Possessions</option>
+          <option value="Player">Name</option>
+        </select>
+      </label>
+      <div class="pp-legend" id="chart-legend">
+        <span class="pp-key"><span class="pp-sw" data-color="0"></span>Nebraska scored (offense)</span>
+        <span class="pp-key"><span class="pp-sw" data-color="1"></span>Opponent scored (defense)</span>
+      </div>
+    </div>
+    <div class="pp-chart dash-skeleton" id="chart" data-draw="chart" data-source="summary"></div>
+  </section>
+
+  <section class="pp-card" id="table-card" data-embeddable>
+    <h2 id="table-heading">Full on/off numbers</h2>
+    <p class="pp-sub">Tap a column to sort. Possession counts and PPP are totals across the games in view, not averages of each game. "Bench" columns are Nebraska's numbers with that player off the floor in the same games.</p>
+    <div class="pp-tablewrap">
+      <table class="pp-table" id="table" data-source="summary" data-row-key="Player">
+        <thead>
+          <tr>
+            <th data-field="Player"><button class="pp-sort" data-key="Player">Player</button></th>
+            <th data-field="GP"><button class="pp-sort" data-key="GP">GP</button></th>
+            <th data-field="Minutes"><button class="pp-sort" data-key="Minutes">Min</button></th>
+            <th data-field="Plus-minus"><button class="pp-sort" data-key="Plus-minus">+/-</button></th>
+            <th data-field="Off poss"><button class="pp-sort" data-key="Off poss">Off poss</button></th>
+            <th data-field="Off PPP"><button class="pp-sort" data-key="Off PPP">Off PPP</button></th>
+            <th data-field="Def poss"><button class="pp-sort" data-key="Def poss">Def poss</button></th>
+            <th data-field="Def PPP"><button class="pp-sort" data-key="Def PPP">Def PPP</button></th>
+            <th data-field="Net PPP" aria-sort="descending"><button class="pp-sort" data-key="Net PPP">Net</button></th>
+            <th data-field="Bench off PPP"><button class="pp-sort" data-key="Bench off PPP">Bench off</button></th>
+            <th data-field="Bench def PPP"><button class="pp-sort" data-key="Bench def PPP">Bench def</button></th>
+          </tr>
+        </thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="pp-notes" id="notes">
+    <summary>How these numbers were worked out</summary>
+    <p>Stints come from the substitutions in ESPN's play-by-play, starting from each game's listed starters. Possessions are FGA − offensive rebounds + turnovers + 0.475 × FTA, counted only while the player was on the floor: Nebraska's plays for offense, the opponent's for defense. Season figures add up points and possessions across the chosen games before dividing. Every game is checked against its box score; any game where the play-by-play and box score disagree is listed on the <a href="about.html">How it works</a> page.</p>
+  </details>
+</div>
+
+<script>
+  // Shared helpers and state for the drawings below.
+  window.ppSort = { key: 'Net PPP', dir: 'desc' };
+  window.ppDefaultDir = (key) => (key === 'Def PPP' || key === 'Player') ? 'asc' : 'desc';
+  window.ppSorted = (rows) => {
+    const { key, dir } = window.ppSort;
+    return rows.slice().sort((a, b) => {
+      const va = a[key], vb = b[key];
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      const c = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+      return dir === 'asc' ? c : -c;
+    });
+  };
+  window.ppFmt = d3.format('.2f');
+  window.ppSigned = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + d3.format('.2f')(Math.abs(v));
+  window.ppDay = d3.timeFormat('%b %-d');
+  window.ppGames = (rows) => {
+    const m = new Map();
+    rows.forEach((r) => { if (!m.has(r.Game)) m.set(r.Game, r); });
+    return [...m.values()].sort((a, b) => (a.Date < b.Date ? -1 : 1));
+  };
+  window.ppGameLabel = (r) => `${window.ppDay(new Date(r.Date))} ${r.Site === 'Away' ? 'at' : 'vs'} ${r.Opp}${r.Site === 'Neutral' ? ' (N)' : ''}, ${r.Result}`;
+  window.ppParams = () => {
+    const p = dash.params();
+    return { view: p.view || 'season', games: Array.isArray(p.games) ? p.games : [], players: Array.isArray(p.players) ? p.players : [], gamesSet: p.gamesSet === true, playersSet: p.playersSet === true };
+  };
+  window.ppLeader = () => {
+    const s = dash.data('summary');
+    if (s.status !== 'ok' || !s.data || !s.data.length) return null;
+    const pool = s.data.filter((r) => !r.Small);
+    return pool.slice().sort((a, b) => b['Net PPP'] - a['Net PPP'])[0] || null;
+  };
+</script>
+
+<script>
+  // Per-player totals for the games and players in view. Season figures add
+  // points and possessions across games before dividing.
+  dash.calc('summary', {
+    title: 'On/off totals for the games and players in view',
+    description: 'Adds each player\u2019s on-floor points and possession inputs over the chosen games, then divides. Bench numbers are the team totals in the same games minus the player\u2019s on-floor totals.',
+    inputs: ['stints'],
+    fn: (stints) => {
+      const p = dash.params();
+      const view = p.view || 'season';
+      const games = Array.isArray(p.games) ? p.games : [];
+      const players = Array.isArray(p.players) ? p.players : [];
+      const gamesSet = p.gamesSet === true, playersSet = p.playersSet === true;
+      const inGame = (r) => view !== 'season' ? r.Game === view : (!gamesSet || games.includes(r.Game));
+      const rows = stints.filter(inGame);
+      const poss = (r, side) => r[side + ' FGA'] - r[side + ' ORB'] + r[side + ' TO'] + 0.475 * r[side + ' FTA'];
+      // Five players are on the floor for every play, so team totals are the player sums divided by 5.
+      const team = { pf: 0, pa: 0, op: 0, dp: 0 };
+      rows.forEach((r) => { team.pf += r['NEB pts'] / 5; team.pa += r['Opp pts'] / 5; team.op += poss(r, 'Off') / 5; team.dp += poss(r, 'Def') / 5; });
+      const by = new Map();
+      rows.forEach((r) => {
+        const s = by.get(r.Player) || { Player: r.Player, GP: 0, sec: 0, pf: 0, pa: 0, op: 0, dp: 0 };
+        s.GP += 1; s.sec += r.Seconds; s.pf += r['NEB pts']; s.pa += r['Opp pts'];
+        s.op += poss(r, 'Off'); s.dp += poss(r, 'Def');
+        by.set(r.Player, s);
+      });
+      const r2 = (v) => Math.round(v * 100) / 100;
+      const r1 = (v) => Math.round(v * 10) / 10;
+      return [...by.values()]
+        .filter((s) => !playersSet || players.includes(s.Player))
+        .map((s) => {
+          const bop = team.op - s.op, bdp = team.dp - s.dp;
+          const offPPP = s.op > 0 ? s.pf / s.op : null, defPPP = s.dp > 0 ? s.pa / s.dp : null;
+          return {
+            Player: s.Player, GP: s.GP, Minutes: r1(s.sec / 60), 'Plus-minus': s.pf - s.pa,
+            'NEB pts': s.pf, 'Opp pts': s.pa,
+            'Off poss': r1(s.op), 'Off PPP': offPPP == null ? null : r2(offPPP),
+            'Def poss': r1(s.dp), 'Def PPP': defPPP == null ? null : r2(defPPP),
+            'Net PPP': offPPP == null || defPPP == null ? null : r2(offPPP - defPPP),
+            'Bench off PPP': bop > 0.5 ? r2((team.pf - s.pf) / bop) : null,
+            'Bench def PPP': bdp > 0.5 ? r2((team.pa - s.pa) / bdp) : null,
+            Small: s.op < 0.2 * team.op,
+          };
+        });
+    },
+  });
+</script>
+
+<script>
+  // Controls: listeners only; their choices are drawn below.
+  document.querySelectorAll('.pp-sw[data-color]').forEach((el) => {
+    el.style.background = dash.colors[+el.getAttribute('data-color')];
+  });
+  const syncHeaders = () => {
+    document.querySelectorAll('.pp-table th[data-field]').forEach((th) => {
+      if (th.getAttribute('data-field') === window.ppSort.key) th.setAttribute('aria-sort', window.ppSort.dir === 'asc' ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+    document.querySelectorAll('#pp-sortby').forEach((s) => { s.value = window.ppSort.key; });
+  };
+  const resort = () => { syncHeaders(); dash.draw('chart'); dash.draw('rows'); };
+  document.querySelectorAll('#pp-sortby').forEach((sel) => sel.addEventListener('change', () => {
+    window.ppSort = { key: sel.value, dir: window.ppDefaultDir(sel.value) };
+    resort();
+  }));
+  document.querySelectorAll('.pp-sort[data-key]').forEach((btn) => btn.addEventListener('click', () => {
+    const key = btn.getAttribute('data-key');
+    const dir = window.ppSort.key === key ? (window.ppSort.dir === 'asc' ? 'desc' : 'asc') : window.ppDefaultDir(key);
+    window.ppSort = { key, dir };
+    resort();
+  }));
+  document.querySelectorAll('.pp-btn[data-pick]').forEach((btn) => btn.addEventListener('click', () => {
+    const which = btn.getAttribute('data-pick');
+    const all = btn.getAttribute('data-all') === '1';
+    if (which === 'games') dash.setParams(all ? { games: [], gamesSet: false } : { games: [], gamesSet: true });
+    else dash.setParams(all ? { players: [], playersSet: false } : { players: [], playersSet: true });
+  }));
+  dash.onData(() => {
+    const season = window.ppParams().view === 'season';
+    document.querySelectorAll('#game-filter').forEach((el) => { el.hidden = !season; });
+  });
+</script>
+
+<script>
+  // Drawings that depend on the data or the filters.
+  dash.draw('viewPick', (sel) => {
+    const d = dash.data('stints');
+    const games = d.status === 'ok' ? window.ppGames(d.data) : [];
+    sel.replaceChildren(new Option('Season (all games or your picks)', 'season'), ...games.map((g) => new Option(window.ppGameLabel(g), g.Game)));
+    sel.value = window.ppParams().view;
+    sel.onchange = () => dash.setParams({ view: sel.value });
+  });
+
+  dash.draw('scopeText', (el) => {
+    const d = dash.data('stints');
+    if (d.status !== 'loading') el.classList.remove('dash-skeleton');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const p = window.ppParams();
+    const games = window.ppGames(d.data);
+    let chosen;
+    if (p.view !== 'season') chosen = games.filter((g) => g.Game === p.view);
+    else chosen = p.gamesSet ? games.filter((g) => p.games.includes(g.Game)) : games;
+    if (p.view !== 'season' && chosen.length) {
+      const g = chosen[0];
+      el.textContent = `${window.ppDay(new Date(g.Date))}, ${g.Site === 'Away' ? 'at' : 'vs'} ${g.Opponent}${g.Site === 'Neutral' ? ' (neutral site)' : ''}: ${g.Result}`;
+    } else {
+      const w = chosen.filter((g) => g.Result.startsWith('W')).length;
+      el.textContent = `the season: ${chosen.length} of ${games.length} games (${w}–${chosen.length - w})`;
+    }
+  });
+
+  dash.draw('gameCount', (el) => {
+    const d = dash.data('stints');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const p = window.ppParams();
+    const n = window.ppGames(d.data).length;
+    el.textContent = `${p.gamesSet ? p.games.length : n} of ${n}`;
+  });
+  dash.draw('playerCount', (el) => {
+    const d = dash.data('stints');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const p = window.ppParams();
+    const n = new Set(d.data.map((r) => r.Player)).size;
+    el.textContent = `${p.playersSet ? p.players.length : n} of ${n}`;
+  });
+
+  const checkList = (el, items, isOn, toggle) => {
+    el.replaceChildren(...items.map(([value, label]) => {
+      const lab = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox'; box.checked = isOn(value);
+      box.addEventListener('change', () => toggle(value, box.checked));
+      const span = document.createElement('span');
+      span.textContent = label;
+      lab.append(box, span);
+      return lab;
+    }));
+  };
+  dash.draw('gamePicks', (el) => {
+    const d = dash.data('stints');
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const games = window.ppGames(d.data);
+    const all = games.map((g) => g.Game);
+    checkList(el, games.map((g) => [g.Game, window.ppGameLabel(g)]),
+      (id) => { const p = window.ppParams(); return !p.gamesSet || p.games.includes(id); },
+      (id, on) => {
+        const p = window.ppParams();
+        const cur = new Set(p.gamesSet ? p.games : all);
+        on ? cur.add(id) : cur.delete(id);
+        const list = all.filter((g) => cur.has(g));
+        dash.setParams(list.length === all.length ? { games: [], gamesSet: false } : { games: list, gamesSet: true });
+      });
+  });
+  dash.draw('playerPicks', (el) => {
+    const d = dash.data('stints');
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const mins = new Map();
+    d.data.forEach((r) => mins.set(r.Player, (mins.get(r.Player) || 0) + r.Seconds));
+    const all = [...mins.keys()].sort((a, b) => mins.get(b) - mins.get(a));
+    checkList(el, all.map((n) => [n, n]),
+      (n) => { const p = window.ppParams(); return !p.playersSet || p.players.includes(n); },
+      (n, on) => {
+        const p = window.ppParams();
+        const cur = new Set(p.playersSet ? p.players : all);
+        on ? cur.add(n) : cur.delete(n);
+        const list = all.filter((x) => cur.has(x));
+        dash.setParams(list.length === all.length ? { players: [], playersSet: false } : { players: list, playersSet: true });
+      });
+  });
+
+  const leadDraw = (field, fmt) => (el) => {
+    const s = dash.data('summary');
+    if (s.status !== 'loading') el.classList.remove('dash-skeleton');
+    const r = window.ppLeader();
+    el.setAttribute('data-source', 'summary');
+    el.setAttribute('data-field', field);
+    if (!r || r[field] == null) { el.removeAttribute('data-where'); el.textContent = '—'; return; }
+    el.setAttribute('data-where', 'Player=' + encodeURIComponent(r.Player));
+    el.textContent = fmt(r[field]);
+  };
+  dash.draw('leadName', leadDraw('Player', (v) => v));
+  dash.draw('leadOff', leadDraw('Off PPP', (v) => window.ppFmt(v)));
+  dash.draw('leadDef', leadDraw('Def PPP', (v) => window.ppFmt(v)));
+  dash.draw('leadNet', leadDraw('Net PPP', (v) => window.ppSigned(v)));
+
+  dash.draw('rows', (tbody) => {
+    const s = dash.data('summary');
+    const msg = (text, cls) => {
+      const tr = document.createElement('tr'); const td = document.createElement('td');
+      td.colSpan = 11; td.className = cls; td.textContent = text; tr.appendChild(td); tbody.replaceChildren(tr);
+    };
+    if (s.status === 'error') { msg("Couldn't load the player numbers.", 'pp-fail'); return; }
+    if (s.status !== 'ok' || !s.data) { tbody.replaceChildren(); return; }
+    if (!s.data.length) { msg('No players or games picked. Use the filters above to add some.', 'pp-empty'); return; }
+    const f1 = d3.format('.1f');
+    const opt = (fmt) => (v) => (v == null ? '—' : fmt(v));
+    const cols = [
+      ['Player', (v) => v], ['GP', (v) => String(v)], ['Minutes', f1], ['Plus-minus', (v) => (v > 0 ? '+' : '') + v],
+      ['Off poss', f1], ['Off PPP', opt(window.ppFmt)], ['Def poss', f1], ['Def PPP', opt(window.ppFmt)],
+      ['Net PPP', opt(window.ppSigned)], ['Bench off PPP', opt(window.ppFmt)], ['Bench def PPP', opt(window.ppFmt)],
+    ];
+    tbody.replaceChildren(...window.ppSorted(s.data).map((r) => {
+      const tr = document.createElement('tr');
+      if (r.Small) tr.className = 'pp-small';
+      cols.forEach(([k, f]) => {
+        const td = document.createElement('td');
+        td.textContent = f(r[k]);
+        if (k === 'Net PPP' && !r.Small && r[k] != null) {
+          const bench = r['Bench off PPP'] != null && r['Bench def PPP'] != null ? r['Bench off PPP'] - r['Bench def PPP'] : null;
+          if (bench != null) td.className = r[k] > bench + 0.05 ? 'pp-good' : (r[k] < bench - 0.05 ? 'pp-bad' : '');
+        }
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  });
+
+  dash.draw('chart', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img')
+        .attr('aria-label', "Dot plot of Nebraska's points per possession scored and allowed with each player on the floor");
+      const tip = d3.select(el).append('div').attr('class', 'pp-tip').style('display', 'none');
+      return { svg, tip };
+    },
+    update(el, { svg, tip }) {
+      const s = dash.data('summary');
+      if (s.status !== 'loading') el.classList.remove('dash-skeleton');
+      d3.select(el).selectAll('.pp-fail, .pp-empty').remove();
+      if (s.status === 'error') {
+        svg.selectAll('*').remove();
+        d3.select(el).append('div').attr('class', 'pp-fail').text("Couldn't load the player numbers.");
+        return;
+      }
+      if (s.status !== 'ok' || !s.data) { svg.selectAll('*').remove(); return; }
+      const rows = window.ppSorted(s.data.filter((r) => r['Off PPP'] != null && r['Def PPP'] != null));
+      if (!rows.length) {
+        svg.selectAll('*').remove();
+        d3.select(el).append('div').attr('class', 'pp-empty').text('No players or games picked. Use the filters above to add some.');
+        return;
+      }
+      const W = Math.max(280, el.clientWidth);
+      const rowH = 28, top = 8, bottom = 30;
+      const H = top + rows.length * rowH + bottom;
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+
+      const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)').style('font-family', 'var(--font-anthropic-sans)');
+      let maxw = 0;
+      rows.forEach((r) => { probe.text(r.Player); maxw = Math.max(maxw, probe.node().getComputedTextLength()); });
+      probe.remove();
+      const left = Math.ceil(maxw) + 14, right = 16;
+
+      const hi = d3.max(rows, (r) => Math.max(r['Off PPP'], r['Def PPP']));
+      const x = d3.scaleLinear().domain([0, Math.max(1.6, Math.ceil(hi * 10 + 0.5) / 10)]).range([left, W - right]);
+      const y = d3.scaleBand().domain(rows.map((r) => r.Player)).range([top, top + rows.length * rowH]).padding(0.3);
+      const ticks = W < 420 ? 4 : 8;
+      const base = top + rows.length * rowH;
+
+      svg.selectAll('g.pp-grid').data([0]).join('g').attr('class', 'pp-grid')
+        .attr('transform', `translate(0,${base})`)
+        .call(d3.axisBottom(x).ticks(ticks).tickSize(-(rows.length * rowH)).tickFormat(''))
+        .call((g) => g.select('.domain').remove());
+      svg.selectAll('g.pp-x').data([0]).join('g').attr('class', 'pp-x')
+        .attr('transform', `translate(0,${base})`)
+        .call(d3.axisBottom(x).ticks(ticks).tickFormat(d3.format('.1f')));
+      svg.selectAll('g.pp-y').data([0]).join('g').attr('class', 'pp-y')
+        .attr('transform', `translate(${left - 6},0)`)
+        .call(d3.axisLeft(y).tickSize(0))
+        .call((g) => g.select('.domain').remove());
+
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const g = svg.selectAll('g.pp-rows').data([0]).join('g').attr('class', 'pp-rows');
+      const row = g.selectAll('g.pp-row').data(rows, (r) => r.Player).join((enter) => {
+        const e = enter.append('g').attr('class', 'pp-row')
+          .attr('transform', (r) => `translate(0,${y(r.Player) + y.bandwidth() / 2})`);
+        e.append('line').attr('class', 'pp-link');
+        e.append('circle').attr('class', 'pp-def').attr('r', 6);
+        e.append('circle').attr('class', 'pp-off').attr('r', 6);
+        e.append('rect').attr('class', 'pp-hit').attr('fill', 'transparent');
+        return e;
+      });
+      const t = reduce ? null : d3.transition().duration(350).ease(d3.easeCubicOut);
+      const place = (sel) => (t ? sel.transition(t) : sel);
+      row.style('opacity', (r) => (r.Small ? 0.4 : 1));
+      place(row).attr('transform', (r) => `translate(0,${y(r.Player) + y.bandwidth() / 2})`);
+      place(row.select('.pp-link')).attr('x1', (r) => x(r['Def PPP'])).attr('x2', (r) => x(r['Off PPP']));
+      row.select('.pp-link').style('stroke', 'var(--cds-chart-muted)').style('stroke-width', 3);
+      place(row.select('.pp-def')).attr('cx', (r) => x(r['Def PPP']));
+      row.select('.pp-def').style('fill', dash.colors[1]);
+      place(row.select('.pp-off')).attr('cx', (r) => x(r['Off PPP']));
+      row.select('.pp-off').style('fill', dash.colors[0]);
+      row.select('.pp-hit').attr('x', 0).attr('y', -rowH / 2).attr('width', W).attr('height', rowH);
+
+      const f1 = d3.format('.1f');
+      const showTip = (event, r) => {
+        const [px, py] = d3.pointer(event, el);
+        tip.style('display', null);
+        tip.selectAll('*').remove();
+        tip.append('div').attr('class', 'pp-tip-name').text(r.Player);
+        tip.append('div').text(`Offense ${window.ppFmt(r['Off PPP'])} on ${f1(r['Off poss'])} poss`);
+        tip.append('div').text(`Defense ${window.ppFmt(r['Def PPP'])} on ${f1(r['Def poss'])} poss`);
+        tip.append('div').text(`Net ${window.ppSigned(r['Net PPP'])} · ${f1(r.Minutes)} min · ${r.GP} GP · ${(r['Plus-minus'] > 0 ? '+' : '') + r['Plus-minus']}`);
+        if (r.Small) tip.append('div').attr('class', 'pp-tip-muted').text('Small sample');
+        const tw = tip.node().offsetWidth, th = tip.node().offsetHeight;
+        let lx = px + 12; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 12);
+        let ly = py - th - 8; if (ly < 0) ly = py + 14;
+        tip.style('left', lx + 'px').style('top', ly + 'px');
+      };
+      row.select('.pp-hit')
+        .on('pointerenter pointermove', (event, r) => showTip(event, r))
+        .on('pointerleave', () => tip.style('display', 'none'));
+    },
+  });
+</script>

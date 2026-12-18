@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebrasketball Analytics</title>
+<meta name="description" content="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.">
+<meta property="og:title" content="Nebrasketball Analytics">
+<meta property="og:description" content="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/site.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>window.SITE = {"data": {"stints": "data/stints.json", "meta": "data/meta.json"}, "params": {}};</script>
+<script src="assets/charts.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-brand" href="index.html"><b>Nebrasketball</b> Analytics</a>
+    <nav class="site-nav" aria-label="Main"><a href="index.html" aria-current="page">Home</a><a href="onoff.html">On/off ratings</a><a href="shots.html">Shots &amp; assists</a><a href="about.html">How it works</a></nav>
+  </div>
+</header>
+<main class="site-main" id="dash-root">
+<section class="home-hero" id="hero">
+  <h1>Nebraska basketball, possession by possession</h1>
+  <p>Fan-made analytics built from every play of the Huskers' season: who makes Nebraska better on the floor, where the shots come from, and who sets up whom. The data refreshes on its own after every game.</p>
+</section>
+
+<section class="home-stats" id="stats" aria-label="Season at a glance">
+  <div class="home-stat" id="stat-record"><div class="v" data-draw="record" data-source="meta">—</div><div class="l">Record</div></div>
+  <div class="home-stat" id="stat-off"><div class="v" data-draw="offPPP" data-source="team">—</div><div class="l">Points per possession, offense</div></div>
+  <div class="home-stat" id="stat-def"><div class="v" data-draw="defPPP" data-source="team">—</div><div class="l">Points per possession allowed</div></div>
+  <div class="home-stat" id="stat-last"><div class="v" data-draw="last" data-source="meta">—</div><div class="l" data-draw="lastLabel">Latest game</div></div>
+</section>
+
+<section class="home-cards" id="cards">
+  <a class="home-card" href="onoff.html" id="card-onoff">
+    <h2>On/off ratings</h2>
+    <p>Points per possession scored and allowed with each Husker on the floor, for any game or the whole season, with bench comparisons.</p>
+    <span class="go">Open the ratings →</span>
+  </a>
+  <a class="home-card" href="shots.html" id="card-shots">
+    <h2>Shots &amp; assists</h2>
+    <p>A half-court map of where shots come from with any lineup on the floor, how well each zone goes in, and the network of who assists whom.</p>
+    <span class="go">Open the shot map →</span>
+  </a>
+  <a class="home-card" href="about.html" id="card-about">
+    <h2>How it works</h2>
+    <p>Where the data comes from, how possessions are counted, and the checks every game goes through.</p>
+    <span class="go">Read the method →</span>
+  </a>
+</section>
+
+<script>
+  // Season totals: five players are on the floor for every play, so team totals are player sums divided by 5.
+  dash.calc('team', {
+    inputs: ['stints'],
+    fn: (stints) => {
+      const poss = (r, s) => r[s + ' FGA'] - r[s + ' ORB'] + r[s + ' TO'] + 0.475 * r[s + ' FTA'];
+      const t = { pf: 0, pa: 0, op: 0, dp: 0 };
+      stints.forEach((r) => { t.pf += r['NEB pts'] / 5; t.pa += r['Opp pts'] / 5; t.op += poss(r, 'Off') / 5; t.dp += poss(r, 'Def') / 5; });
+      return { off: t.op ? t.pf / t.op : null, def: t.dp ? t.pa / t.dp : null };
+    },
+  });
+  const games = () => { const m = dash.data('meta'); return m.status === 'ok' && m.data && m.data.games ? m.data.games : []; };
+  const val = (el, text) => { el.textContent = text; };
+  dash.draw('record', (el) => {
+    const g = games();
+    if (!g.length) return val(el, '—');
+    const w = g.filter((x) => x.Result.startsWith('W')).length;
+    val(el, `${w}–${g.length - w}`);
+  });
+  dash.draw('offPPP', (el) => { const t = dash.data('team'); val(el, t.status === 'ok' && t.data.off != null ? t.data.off.toFixed(2) : '—'); });
+  dash.draw('defPPP', (el) => { const t = dash.data('team'); val(el, t.status === 'ok' && t.data.def != null ? t.data.def.toFixed(2) : '—'); });
+  dash.draw('last', (el) => { const g = games(); val(el, g.length ? g[g.length - 1].Result : '—'); });
+  dash.draw('lastLabel', (el) => {
+    const g = games();
+    if (!g.length) return val(el, 'Latest game');
+    const x = g[g.length - 1];
+    val(el, `${d3.timeFormat('%b %-d')(new Date(x.Date))} ${x.Site === 'Away' ? 'at' : 'vs'} ${x.Opponent}`);
+  });
+</script>
+</main>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">How it works</a></span>
+  </div>
+</footer>
+</body>
+</html>

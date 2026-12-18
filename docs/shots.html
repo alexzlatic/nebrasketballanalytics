@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shots &amp; assists · Nebrasketball Analytics</title>
+<meta name="description" content="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.">
+<meta property="og:title" content="Shots &amp; assists · Nebrasketball Analytics">
+<meta property="og:description" content="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/site.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>window.SITE = {"data": {"shots": "data/shots.json"}, "params": {"side": "Nebraska", "shooter": "", "assister": "", "games": [], "gamesSet": false, "onc": [], "offc": []}};</script>
+<script src="assets/charts.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-brand" href="index.html"><b>Nebrasketball</b> Analytics</a>
+    <nav class="site-nav" aria-label="Main"><a href="index.html">Home</a><a href="onoff.html">On/off ratings</a><a href="shots.html" aria-current="page">Shots &amp; assists</a><a href="about.html">How it works</a></nav>
+  </div>
+</header>
+<main class="site-main" id="dash-root">
+<style>
+  .sp-wrap { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .sp-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .sp-lede { margin: 0; font-size: var(--cds-font-size-body); line-height: 1.5; max-width: 62em; }
+  .sp-lede b, .sp-lede span { font-variant-numeric: tabular-nums; }
+  .sp-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: flex; flex-direction: column; gap: var(--cds-gap-md); min-width: 0; }
+  .sp-card h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+  .sp-sub { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); line-height: 1.45; }
+  .sp-bar { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; }
+  .sp-ctl { display: inline-flex; gap: var(--cds-gap-sm); align-items: center; font-size: var(--cds-font-size-body); }
+  .sp-filter { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); }
+  .sp-filter > summary { cursor: pointer; font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); }
+  .sp-count { color: var(--color-fg-muted); font-weight: 400; margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .sp-hint { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: var(--cds-gap-sm) 0; }
+  .sp-quick { display: flex; gap: var(--cds-gap-sm); margin: var(--cds-gap-sm) 0; flex-wrap: wrap; }
+  .sp-btn { font: inherit; font-size: var(--cds-font-size-caption); background: transparent; color: var(--color-fg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 3px 10px; cursor: pointer; }
+  .sp-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+  .sp-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 16px; font-size: var(--cds-font-size-caption); }
+  .sp-checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .sp-filters { display: flex; flex-direction: column; gap: var(--cds-gap-sm); }
+  .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-lg); }
+  .sp-court { position: relative; min-height: 360px; display: flex; justify-content: center; }
+  .sp-court svg { display: block; width: 100%; max-width: 640px; height: auto; }
+  .sp-lines { fill: none; stroke: var(--color-fg-muted); stroke-width: 1.2; }
+  .sp-zlabel { font-family: var(--font-anthropic-sans); font-variant-numeric: tabular-nums; text-anchor: middle; pointer-events: none; }
+  .sp-zbig { font-size: 14px; font-weight: 600; fill: var(--color-fg); }
+  .sp-zsmall { font-size: 10.5px; fill: var(--color-fg); }
+  .sp-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); align-items: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .sp-ramp { display: inline-flex; align-items: center; gap: 6px; }
+  .sp-rampbar { width: 120px; height: 10px; border-radius: 3px; display: inline-block; }
+  .sp-key { display: inline-flex; align-items: center; gap: 6px; }
+  .sp-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .sp-dot-made { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .sp-dot-miss { width: 8px; height: 8px; border-radius: 50%; display: inline-block; border: 1.5px solid; background: transparent; }
+  .sp-chart { position: relative; min-height: 300px; }
+  .sp-network { position: relative; min-height: 420px; display: flex; justify-content: center; }
+  .sp-network svg { display: block; width: 100%; max-width: 620px; height: auto; overflow: visible; }
+  .sp-arc { cursor: pointer; }
+  .sp-arc:focus-visible { outline: none; stroke: var(--color-fg); stroke-width: 2; }
+  .sp-name { font-size: 11px; fill: var(--color-fg); font-family: var(--font-anthropic-sans); }
+  .sp-name.sp-picked { font-weight: 700; }
+  .sp-chart svg { display: block; width: 100%; }
+  .sp-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .sp-chart .tick line, .sp-chart .domain { stroke: var(--cds-chart-axis); }
+  .sp-gridl line { stroke: var(--cds-chart-grid); }
+  .sp-vlabel { font-size: 11px; fill: var(--cds-text-secondary); font-variant-numeric: tabular-nums; }
+  .sp-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; z-index: 2; }
+  .sp-tip-name { font-weight: var(--cds-font-weight-medium); }
+  .sp-tip-muted { color: var(--cds-text-secondary); }
+  .sp-tablewrap { overflow-x: auto; }
+  .sp-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-body); font-variant-numeric: tabular-nums; }
+  .sp-table th, .sp-table td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .sp-table th:first-child, .sp-table td:first-child { text-align: left; }
+  .sp-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); vertical-align: bottom; }
+  .sp-table tr.sp-total td { font-weight: var(--cds-font-weight-medium); border-top: 2px solid var(--color-border-line); }
+  .sp-sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
+  .sp-sort:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; border-radius: 2px; }
+  .sp-sort::after { content: "↕"; opacity: 0.35; }
+  th[aria-sort="ascending"] .sp-sort::after { content: "↑"; opacity: 1; }
+  th[aria-sort="descending"] .sp-sort::after { content: "↓"; opacity: 1; }
+  th[aria-sort] .sp-sort { color: var(--color-fg); }
+  .sp-muted td { color: var(--color-fg-muted); }
+  .sp-up { color: var(--color-ok); }
+  .sp-down { color: var(--color-bad); }
+  .sp-msg { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-md) 0; }
+  .sp-notes summary { cursor: pointer; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .sp-notes p { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; margin: var(--cds-gap-sm) 0 0; }
+</style>
+
+<div class="sp-wrap">
+  <h1 class="sp-title" id="title">Nebraska 2026–27 shot profile: where the shots come from, by who's on the floor</h1>
+  <p class="sp-lede" id="assist-takeaway" hidden><span data-draw="astName">—</span> set up <b data-draw="astN">—</b> baskets in this view, worth <b data-draw="astPts">—</b> points: <span data-draw="astRim">—</span>% at the rim and <span data-draw="astThree">—</span>% threes.</p>
+  <p class="sp-lede" id="takeaway">Shots in this view: <b data-draw="selFga" class="dash-skeleton">—</b>, worth <b data-draw="selPps" class="dash-skeleton">—</b> points per shot, with <span data-draw="selRim" class="dash-skeleton">—</span>% at the rim and <span data-draw="selThree" class="dash-skeleton">—</span>% from three.<span id="rest-sentence"> Everything else in the same games: <span data-draw="restPps">—</span> points per shot, <span data-draw="restRim">—</span>% at the rim and <span data-draw="restThree">—</span>% from three.</span></p>
+
+  <section class="sp-card" id="controls">
+    <div class="sp-bar">
+      <label class="sp-ctl" for="sp-side">Shots by
+        <select class="dash-select" id="sp-side" aria-label="Whose shots to show">
+          <option value="Nebraska">Nebraska (offense)</option>
+          <option value="Opponent">Opponents (defense)</option>
+        </select>
+      </label>
+      <label class="sp-ctl" for="sp-shooter" id="shooter-ctl">Shooter
+        <select class="dash-select" id="sp-shooter" data-draw="shooterPick" data-source="shots" aria-label="Shooter"></select>
+      </label>
+      <label class="sp-ctl" for="sp-assister" id="assister-ctl">Assisted by
+        <select class="dash-select" id="sp-assister" data-draw="assisterPick" data-source="shots" aria-label="Assisted by"></select>
+      </label>
+    </div>
+    <div class="sp-filters">
+      <details class="sp-filter" id="on-filter" open>
+        <summary>On the floor <span class="sp-count" data-draw="onCount">—</span></summary>
+        <p class="sp-hint">Only shots taken while every player you check was on the court.</p>
+        <div class="sp-quick"><button type="button" class="sp-btn" data-clear="onc">Clear</button></div>
+        <div class="sp-checks" data-draw="onPicks" data-source="shots" role="group" aria-label="Players who must be on the floor"></div>
+      </details>
+      <details class="sp-filter" id="off-filter">
+        <summary>Off the floor <span class="sp-count" data-draw="offCount">—</span></summary>
+        <p class="sp-hint">Only shots taken while every player you check was on the bench.</p>
+        <div class="sp-quick"><button type="button" class="sp-btn" data-clear="offc">Clear</button></div>
+        <div class="sp-checks" data-draw="offPicks" data-source="shots" role="group" aria-label="Players who must be off the floor"></div>
+      </details>
+      <details class="sp-filter" id="game-filter">
+        <summary>Games <span class="sp-count" data-draw="gameCount">—</span></summary>
+        <div class="sp-quick">
+          <button type="button" class="sp-btn" data-games="all">All games</button>
+          <button type="button" class="sp-btn" data-games="none">Clear</button>
+        </div>
+        <div class="sp-checks" data-draw="gamePicks" data-source="shots" role="group" aria-label="Games to include"></div>
+      </details>
+    </div>
+  </section>
+
+  <section class="sp-card" id="map-card" data-embeddable>
+    <h2 id="map-heading">Shot map</h2>
+    <div class="sp-bar">
+      <label class="sp-ctl" for="sp-mode">Show
+        <select class="dash-select" id="sp-mode" aria-label="Map style">
+          <option value="zones">Zones: points per shot</option>
+          <option value="dots">Every shot: made and missed</option>
+        </select>
+      </label>
+      <div class="sp-legend" id="map-legend-zones">
+        <span class="sp-ramp"><span>Worse</span><span class="sp-rampbar" id="sp-ramp"></span><span>Better for Nebraska</span></span>
+        <span>Big number: points per shot. Small: share of shots · FG%.</span>
+      </div>
+      <div class="sp-legend" id="map-legend-dots" hidden>
+        <span class="sp-key"><span class="sp-dot-made" id="sp-made-key"></span>Made</span>
+        <span class="sp-key"><span class="sp-dot-miss" id="sp-miss-key"></span>Missed</span>
+      </div>
+      <div class="sp-legend" id="map-legend-assist" hidden>
+        <span>Darker zones got more of these assists. Big number: assists. Small: share · points.</span>
+      </div>
+      <div class="sp-legend" id="map-legend-assist-dots" data-draw="assistDotKey" data-source="selshots" hidden></div>
+    </div>
+    <div class="sp-court dash-skeleton" id="map" data-draw="map" data-source="zones selshots"></div>
+    <p class="sp-sub">Zones: rim under 4 ft; short 2 from 4–14 ft; long 2 from 14 ft to the arc; corner 3s from the straight part of the line. Left and right follow ESPN's shot coordinates. Zones with fewer than 8 shots are labeled but not shaded.</p>
+  </section>
+
+  <section class="sp-card" id="network-card" data-embeddable>
+    <h2 id="network-heading">Assist network: who sets up whom</h2>
+    <p class="sp-sub">Each ribbon runs from the passer to the scorer, and its width is the number of assisted baskets. It covers Nebraska's assisted baskets in the games and on/off-floor picks above. Tap a player's arc to filter the map to his assists. Tap it again to clear.</p>
+    <div class="sp-network dash-skeleton" id="network" data-draw="network" data-source="assistnet"></div>
+  </section>
+
+  <section class="sp-card" id="duos-card" data-embeddable>
+    <h2 id="duos-heading">Top passer-to-scorer connections</h2>
+    <div class="sp-tablewrap">
+      <table class="sp-table" id="duos" data-source="assistnet" data-row-key="Passer,Scorer">
+        <thead>
+          <tr>
+            <th data-field="Passer">Passer</th>
+            <th data-field="Scorer">Scorer</th>
+            <th data-field="Assists">Assists</th>
+            <th data-field="Points">Points</th>
+            <th data-field="Threes">3PM</th>
+            <th data-field="Rim">At rim</th>
+          </tr>
+        </thead>
+        <tbody data-draw="duoRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="sp-grid">
+    <section class="sp-card" id="mix-card" data-embeddable>
+      <h2 id="mix-heading">Shot mix: share of shots from each zone</h2>
+      <div class="sp-legend">
+        <span class="sp-key"><span class="sp-sw" data-color="0"></span>This view</span>
+        <span class="sp-key" id="mix-rest-key"><span class="sp-sw" data-color="muted"></span>Everything else, same games</span>
+      </div>
+      <div class="sp-chart dash-skeleton" id="mix" data-draw="mix" data-source="zones"></div>
+    </section>
+    <section class="sp-card" id="pps-card" data-embeddable>
+      <h2 id="pps-heading">Efficiency: points per shot from each zone</h2>
+      <div class="sp-legend">
+        <span class="sp-key"><span class="sp-sw" data-color="0"></span>This view</span>
+        <span class="sp-key" id="pps-rest-key"><span class="sp-sw" data-color="muted"></span>Everything else, same games</span>
+      </div>
+      <div class="sp-chart dash-skeleton" id="pps" data-draw="pps" data-source="zones"></div>
+    </section>
+  </div>
+
+  <section class="sp-card" id="table-card" data-embeddable>
+    <h2 id="table-heading">By zone</h2>
+    <p class="sp-sub">Tap a column to sort. "Rest" is every other shot by the same team in the same games. Green and red mark a points-per-shot gap of 0.10 or more on at least 15 shots.</p>
+    <div class="sp-tablewrap">
+      <table class="sp-table" id="table" data-source="zones" data-row-key="Zone">
+        <thead>
+          <tr>
+            <th data-field="Zone"><button class="sp-sort" data-key="Order">Zone</button></th>
+            <th data-field="FGA"><button class="sp-sort" data-key="FGA">FGA</button></th>
+            <th data-field="Share"><button class="sp-sort" data-key="Share">Share %</button></th>
+            <th data-field="FG%"><button class="sp-sort" data-key="FG%">FG%</button></th>
+            <th data-field="PPS"><button class="sp-sort" data-key="PPS">Pts/shot</button></th>
+            <th data-field="Assisted %"><button class="sp-sort" data-key="Assisted %">Ast %</button></th>
+            <th data-field="Rest share"><button class="sp-sort" data-key="Rest share">Rest share %</button></th>
+            <th data-field="Rest PPS"><button class="sp-sort" data-key="Rest PPS">Rest pts/shot</button></th>
+          </tr>
+        </thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details class="sp-notes" id="notes">
+    <summary>How these numbers were worked out</summary>
+    <p>Every field-goal attempt in Nebraska's games comes from ESPN's play-by-play, with ESPN's shot coordinates (in feet, hoop at the center). The coordinates agree with each shot's listed distance to within about half a foot. Who was on the floor comes from the play-by-play substitutions, starting from each game's starters, and every shot has exactly five Huskers on the court. Points per shot counts 2 or 3 for a make and 0 for a miss. Free throws, including and-ones, are left out. Assisted % is the share of made shots that were assisted. Assists are as ESPN's play-by-play credits them, which can differ by one now and then from a box score.</p>
+  </details>
+</div>
+
+<script>
+  window.spZones = ['Rim', 'Short 2', 'Long 2', 'Left corner 3', 'Left wing 3', 'Top 3', 'Right wing 3', 'Right corner 3'];
+  window.spMinShade = 8;
+  window.spParams = () => {
+    const p = dash.params();
+    const list = (v) => (Array.isArray(v) ? v : []);
+    return { side: p.side === 'Opponent' ? 'Opponent' : 'Nebraska', shooter: typeof p.shooter === 'string' ? p.shooter : '',
+      assister: p.side !== 'Opponent' && typeof p.assister === 'string' ? p.assister : '',
+      games: list(p.games), gamesSet: p.gamesSet === true, onc: list(p.onc), offc: list(p.offc) };
+  };
+  window.spPct = d3.format('.1f');
+  window.spPps = d3.format('.2f');
+  window.spDay = d3.timeFormat('%b %-d');
+  window.spGames = (rows) => {
+    const m = new Map();
+    rows.forEach((r) => { if (!m.has(r.Game)) m.set(r.Game, r); });
+    return [...m.values()].sort((a, b) => (a.Date < b.Date ? -1 : 1));
+  };
+  window.spMode = 'zones';
+  window.spRoster = [];
+  window.spColor = (name) => {
+    const i = window.spRoster.indexOf(name);
+    return dash.colors[(i < 0 ? window.spRoster.length : i) % dash.colors.length];
+  };
+  window.spShort = (name) => { const parts = name.split(' '); return parts.length > 1 ? parts.slice(1).join(' ') : name; };
+  window.spSort = { key: 'Order', dir: 'asc' };
+</script>
+
+<script>
+  // The shots matching the filters, and every other shot by the same team in the same games.
+  const spSplit = (shots, p) => {
+    const list = (v) => (Array.isArray(v) ? v : []);
+    const side = p.side === 'Opponent' ? 'Opponent' : 'Nebraska';
+    const games = list(p.games), gamesSet = p.gamesSet === true;
+    const onc = list(p.onc), offc = list(p.offc);
+    const shooter = side === 'Nebraska' && typeof p.shooter === 'string' ? p.shooter : '';
+    const assister = side === 'Nebraska' && typeof p.assister === 'string' ? p.assister : '';
+    const pool = shots.filter((s) => s.Side === side && (!gamesSet || games.includes(s.Game)));
+    const match = (s) => {
+      const on = s['On court'].split('|');
+      return onc.every((n) => on.includes(n)) && offc.every((n) => !on.includes(n)) && (!shooter || s.Shooter === shooter) && (!assister || s.Assister === assister);
+    };
+    const sel = [], rest = [];
+    pool.forEach((s) => (match(s) ? sel : rest).push(s));
+    return { sel, rest, filtered: onc.length + offc.length > 0 || !!shooter || !!assister };
+  };
+  window.spSplit = spSplit;
+
+  dash.calc('selshots', {
+    title: 'Shots in this view',
+    description: 'The field-goal attempts that match the side, games, on/off-floor players and shooter picked on the page.',
+    inputs: ['shots'],
+    fn: (shots) => spSplit(shots, dash.params()).sel.map((s) => ({ X: s.X, Y: s.Y, Made: s.Made, Pts: s.Pts, Shooter: s.Shooter, Assister: s.Assister, Zone: s.Zone, Dist: s.Dist, Opp: s.Opp, Date: s.Date })),
+  });
+
+  dash.calc('zones', {
+    title: 'Shot mix and points per shot by zone',
+    description: 'For each zone: attempts, share of attempts, FG%, points per shot and assisted share for the shots in view, beside the same team\u2019s other shots in the same games. Percentages are 0\u2013100.',
+    inputs: ['shots'],
+    fn: (shots) => {
+      const { sel, rest, filtered } = spSplit(shots, dash.params());
+      const order = ['Rim', 'Short 2', 'Long 2', 'Left corner 3', 'Left wing 3', 'Top 3', 'Right wing 3', 'Right corner 3'];
+      const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+      const sum = (arr) => {
+        const made = arr.filter((s) => s.Made);
+        return { n: arr.length, made: made.length, pts: arr.reduce((a, s) => a + s.Pts, 0), ast: made.filter((s) => s.Assisted).length };
+      };
+      const groups = order.map((z, i) => ({ Zone: z, Order: i, test: (s) => s.Zone === z }))
+        .concat([{ Zone: 'All 3s', Order: 8, test: (s) => s.Three }, { Zone: 'All shots', Order: 9, test: () => true }]);
+      const S = sum(sel), R = sum(rest);
+      return groups.map((g) => {
+        const a = sum(sel.filter(g.test)), b = sum(rest.filter(g.test));
+        return {
+          Zone: g.Zone, Order: g.Order, Total: g.Order >= 8,
+          FGA: a.n, Made: a.made, Points: a.pts,
+          Share: S.n ? r1(100 * a.n / S.n) : null,
+          'FG%': a.n ? r1(100 * a.made / a.n) : null,
+          PPS: a.n ? r2(a.pts / a.n) : null,
+          'Assisted %': a.made ? r1(100 * a.ast / a.made) : null,
+          'Rest FGA': filtered ? b.n : null,
+          'Rest share': filtered && R.n ? r1(100 * b.n / R.n) : null,
+          'Rest PPS': filtered && b.n ? r2(b.pts / b.n) : null,
+        };
+      });
+    },
+  });
+
+  dash.calc('assistnet', {
+    title: 'Assisted baskets by passer and scorer',
+    description: 'Nebraska\u2019s assisted made shots in the chosen games and on/off-floor picks, counted by passer and scorer, with the points they produced.',
+    inputs: ['shots'],
+    fn: (shots) => {
+      const p = dash.params();
+      const list = (v) => (Array.isArray(v) ? v : []);
+      const games = list(p.games), gamesSet = p.gamesSet === true, onc = list(p.onc), offc = list(p.offc);
+      const m = new Map();
+      shots.forEach((s) => {
+        if (s.Side !== 'Nebraska' || !s.Assister) return;
+        if (gamesSet && !games.includes(s.Game)) return;
+        const on = s['On court'].split('|');
+        if (!onc.every((n) => on.includes(n)) || !offc.every((n) => !on.includes(n))) return;
+        const key = s.Assister + '\u2192' + s.Shooter;
+        const r = m.get(key) || { Passer: s.Assister, Scorer: s.Shooter, Assists: 0, Points: 0, Threes: 0, Rim: 0 };
+        r.Assists += 1; r.Points += s.Pts; r.Threes += s.Three ? 1 : 0; r.Rim += s.Zone === 'Rim' ? 1 : 0;
+        m.set(key, r);
+      });
+      return [...m.values()].sort((a, b) => b.Assists - a.Assists || b.Points - a.Points);
+    },
+  });
+</script>
+
+<script>
+  // Listeners and attributes only. Choices and numbers are drawn below.
+  document.querySelectorAll('.sp-sw[data-color]').forEach((el) => {
+    const c = el.getAttribute('data-color');
+    el.style.background = c === 'muted' ? 'var(--cds-chart-muted)' : dash.colors[+c];
+  });
+  document.querySelectorAll('#sp-made-key').forEach((el) => { el.style.background = dash.colors[0]; });
+  document.querySelectorAll('#sp-miss-key').forEach((el) => { el.style.borderColor = 'var(--color-fg-muted)'; });
+  document.querySelectorAll('#sp-ramp').forEach((el) => {
+    el.style.background = 'linear-gradient(90deg, color-mix(in srgb, var(--color-bad) 70%, transparent), color-mix(in srgb, var(--color-panel) 100%, transparent), color-mix(in srgb, var(--color-ok) 70%, transparent))';
+  });
+  document.querySelectorAll('#sp-side').forEach((sel) => sel.addEventListener('change', () => dash.setParams({ side: sel.value, shooter: '', assister: '' })));
+  document.querySelectorAll('#sp-mode').forEach((sel) => sel.addEventListener('change', () => {
+    window.spMode = sel.value;
+    window.spLegends();
+    dash.draw('map');
+    dash.draw('assistDotKey');
+  }));
+  document.querySelectorAll('.sp-btn[data-clear]').forEach((b) => b.addEventListener('click', () => dash.setParams({ [b.getAttribute('data-clear')]: [] })));
+  document.querySelectorAll('.sp-btn[data-games]').forEach((b) => b.addEventListener('click', () => {
+    dash.setParams(b.getAttribute('data-games') === 'all' ? { games: [], gamesSet: false } : { games: [], gamesSet: true });
+  }));
+  const syncHeaders = () => document.querySelectorAll('.sp-table th[data-field]').forEach((th) => {
+    const k = th.querySelector('.sp-sort')?.getAttribute('data-key');
+    if (k === window.spSort.key) th.setAttribute('aria-sort', window.spSort.dir === 'asc' ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  });
+  document.querySelectorAll('.sp-sort[data-key]').forEach((btn) => btn.addEventListener('click', () => {
+    const key = btn.getAttribute('data-key');
+    const dir = window.spSort.key === key ? (window.spSort.dir === 'asc' ? 'desc' : 'asc') : (key === 'Order' ? 'asc' : 'desc');
+    window.spSort = { key, dir };
+    syncHeaders();
+    dash.draw('rows');
+  }));
+  syncHeaders();
+  window.spLegends = () => {
+    const p = window.spParams();
+    const ast = !!p.assister, dots = window.spMode === 'dots';
+    document.querySelectorAll('#map-legend-zones').forEach((el) => { el.hidden = dots || ast; });
+    document.querySelectorAll('#map-legend-dots').forEach((el) => { el.hidden = !dots || ast; });
+    document.querySelectorAll('#map-legend-assist').forEach((el) => { el.hidden = dots || !ast; });
+    document.querySelectorAll('#map-legend-assist-dots').forEach((el) => { el.hidden = !dots || !ast; });
+  };
+  dash.onData(() => {
+    const p = window.spParams();
+    window.spLegends();
+    document.querySelectorAll('#assister-ctl').forEach((el) => { el.hidden = p.side !== 'Nebraska'; });
+    document.querySelectorAll('#assist-takeaway').forEach((el) => { el.hidden = !p.assister; });
+    document.querySelectorAll('#takeaway').forEach((el) => { el.hidden = !!p.assister; });
+    const d = dash.data('shots');
+    if (d.status === 'ok' && !window.spRoster.length) {
+      const c = new Map();
+      d.data.forEach((r) => r['On court'].split('|').forEach((n) => c.set(n, (c.get(n) || 0) + 1)));
+      window.spRoster = [...c.keys()].sort((a, b) => c.get(b) - c.get(a));
+    }
+    document.querySelectorAll('#sp-side').forEach((s) => { s.value = p.side; });
+    document.querySelectorAll('#shooter-ctl').forEach((el) => { el.hidden = p.side !== 'Nebraska'; });
+    const filtered = p.onc.length + p.offc.length > 0 || !!p.shooter || !!p.assister;
+    document.querySelectorAll('#rest-sentence, #mix-rest-key, #pps-rest-key').forEach((el) => { el.hidden = !filtered; });
+  });
+</script>
+
+<script>
+  // Controls whose choices come from the data.
+  const checkList = (el, items, isOn, toggle) => {
+    el.replaceChildren(...items.map(([value, label]) => {
+      const lab = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox'; box.checked = isOn(value);
+      box.addEventListener('change', () => toggle(value, box.checked));
+      const span = document.createElement('span'); span.textContent = label;
+      lab.append(box, span);
+      return lab;
+    }));
+  };
+  const rosterByMinutes = (rows) => {
+    const c = new Map();
+    rows.forEach((r) => r['On court'].split('|').forEach((n) => c.set(n, (c.get(n) || 0) + 1)));
+    return [...c.keys()].sort((a, b) => c.get(b) - c.get(a));
+  };
+  const playerPicks = (key, other) => (el) => {
+    const d = dash.data('shots');
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const all = rosterByMinutes(d.data);
+    checkList(el, all.map((n) => [n, n]), (n) => window.spParams()[key].includes(n), (n, on) => {
+      const p = window.spParams();
+      const cur = new Set(p[key]); on ? cur.add(n) : cur.delete(n);
+      const otherSet = new Set(p[other]); if (on) otherSet.delete(n);
+      dash.setParams({ [key]: all.filter((x) => cur.has(x)), [other]: all.filter((x) => otherSet.has(x)) });
+    });
+  };
+  dash.draw('onPicks', playerPicks('onc', 'offc'));
+  dash.draw('offPicks', playerPicks('offc', 'onc'));
+  dash.draw('onCount', (el) => { const n = window.spParams().onc.length; el.textContent = n ? `${n} picked` : 'anyone'; });
+  dash.draw('offCount', (el) => { const n = window.spParams().offc.length; el.textContent = n ? `${n} picked` : 'nobody'; });
+  dash.draw('gameCount', (el) => {
+    const d = dash.data('shots');
+    if (d.status !== 'ok') { el.textContent = '—'; return; }
+    const p = window.spParams(); const n = window.spGames(d.data).length;
+    el.textContent = `${p.gamesSet ? p.games.length : n} of ${n}`;
+  });
+  dash.draw('gamePicks', (el) => {
+    const d = dash.data('shots');
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const games = window.spGames(d.data); const all = games.map((g) => g.Game);
+    checkList(el, games.map((g) => [g.Game, `${window.spDay(new Date(g.Date))} vs ${g.Opp}`]),
+      (id) => { const p = window.spParams(); return !p.gamesSet || p.games.includes(id); },
+      (id, on) => {
+        const p = window.spParams();
+        const cur = new Set(p.gamesSet ? p.games : all); on ? cur.add(id) : cur.delete(id);
+        const list = all.filter((g) => cur.has(g));
+        dash.setParams(list.length === all.length ? { games: [], gamesSet: false } : { games: list, gamesSet: true });
+      });
+  });
+  dash.draw('shooterPick', (sel) => {
+    const d = dash.data('shots');
+    const p = window.spParams();
+    const c = new Map();
+    if (d.status === 'ok') d.data.forEach((s) => { if (s.Side === 'Nebraska') c.set(s.Shooter, (c.get(s.Shooter) || 0) + 1); });
+    const names = [...c.keys()].sort((a, b) => c.get(b) - c.get(a));
+    sel.replaceChildren(new Option('Anyone', ''), ...names.map((n) => new Option(`${n} (${c.get(n)} FGA)`, n)));
+    sel.value = p.shooter;
+    sel.onchange = () => dash.setParams({ shooter: sel.value });
+  });
+  dash.draw('assisterPick', (sel) => {
+    const d = dash.data('shots');
+    const p = window.spParams();
+    const c = new Map();
+    if (d.status === 'ok') d.data.forEach((s) => { if (s.Side === 'Nebraska' && s.Assister) c.set(s.Assister, (c.get(s.Assister) || 0) + 1); });
+    const names = [...c.keys()].sort((a, b) => c.get(b) - c.get(a));
+    sel.replaceChildren(new Option('Anyone or no one', ''), ...names.map((n) => new Option(`${n} (${c.get(n)} AST)`, n)));
+    sel.value = p.assister;
+    sel.onchange = () => dash.setParams({ assister: sel.value });
+  });
+</script>
+
+<script>
+  // Sentence figures.
+  const zrow = (name) => { const z = dash.data('zones'); return z.status === 'ok' && z.data ? z.data.find((r) => r.Zone === name) : null; };
+  const fig = (zone, field, fmt) => (el) => {
+    const z = dash.data('zones');
+    if (z.status !== 'loading') el.classList.remove('dash-skeleton');
+    el.setAttribute('data-source', 'zones');
+    el.setAttribute('data-field', field);
+    el.setAttribute('data-where', 'Zone=' + encodeURIComponent(zone));
+    const r = zrow(zone);
+    el.textContent = r && r[field] != null ? fmt(r[field]) : '—';
+  };
+  dash.draw('selFga', fig('All shots', 'FGA', d3.format(',')));
+  dash.draw('selPps', fig('All shots', 'PPS', window.spPps));
+  dash.draw('selRim', fig('Rim', 'Share', window.spPct));
+  dash.draw('selThree', fig('All 3s', 'Share', window.spPct));
+  dash.draw('restPps', fig('All shots', 'Rest PPS', window.spPps));
+  dash.draw('restRim', fig('Rim', 'Rest share', window.spPct));
+  dash.draw('restThree', fig('All 3s', 'Rest share', window.spPct));
+  dash.draw('astName', (el) => { el.textContent = window.spParams().assister || '—'; });
+  dash.draw('astN', fig('All shots', 'FGA', d3.format(',')));
+  dash.draw('astPts', fig('All shots', 'Points', d3.format(',')));
+  dash.draw('astRim', fig('Rim', 'Share', window.spPct));
+  dash.draw('astThree', fig('All 3s', 'Share', window.spPct));
+  dash.draw('assistDotKey', (el) => {
+    const s = dash.data('selshots');
+    const p = window.spParams();
+    el.replaceChildren();
+    if (s.status !== 'ok' || !s.data || !p.assister) return;
+    const c = new Map(); s.data.forEach((r) => c.set(r.Shooter, (c.get(r.Shooter) || 0) + 1));
+    [...c.keys()].sort((a, b) => c.get(b) - c.get(a)).forEach((n) => {
+      const k = document.createElement('span'); k.className = 'sp-key';
+      const sw = document.createElement('span'); sw.className = 'sp-dot-made'; sw.style.background = window.spColor(n);
+      const t = document.createElement('span'); t.textContent = `To ${n} (${c.get(n)})`;
+      k.append(sw, t); el.appendChild(k);
+    });
+  });
+</script>
+
+<script>
+  // Half-court map, in feet: hoop at (25, 0), baseline at y = -5.25, NCAA 3-point line.
+  const R3 = 22.146, CX = 21.65, BASE = -5.25, TOPY = 32;
+  const cornerY = Math.sqrt(R3 * R3 - CX * CX);
+  const arcPts = (r, a0, a1, n = 48) => d3.range(n + 1).map((i) => { const a = a0 + (a1 - a0) * i / n; return [25 + r * Math.cos(a), r * Math.sin(a)]; });
+  const insideArc = () => {
+    const a0 = Math.atan2(cornerY, CX), a1 = Math.PI - a0;
+    return [[25 + CX, BASE], [25 + CX, cornerY], ...arcPts(R3, a0, a1), [25 - CX, cornerY], [25 - CX, BASE]];
+  };
+  const tan = (deg) => Math.tan(deg * Math.PI / 180);
+  const xAtY = (deg, y) => 25 + y / tan(deg);
+  const zoneShapes = {
+    'Left corner 3': [[0, BASE], [25, BASE], [25, 5], [0, 5]],
+    'Right corner 3': [[25, BASE], [50, BASE], [50, 5], [25, 5]],
+    'Left wing 3': [[0, 5], [xAtY(112.5, 5), 5], [xAtY(112.5, TOPY), TOPY], [0, TOPY]],
+    'Top 3': [[xAtY(112.5, 5), 5], [xAtY(67.5, 5), 5], [xAtY(67.5, TOPY), TOPY], [xAtY(112.5, TOPY), TOPY]],
+    'Right wing 3': [[xAtY(67.5, 5), 5], [50, 5], [50, TOPY], [xAtY(67.5, TOPY), TOPY]],
+  };
+  const labelAt = { Rim: [25, 1.4], 'Short 2': [25, 9.6], 'Long 2': [25, 18.2], 'Left corner 3': [1.75, -0.6], 'Right corner 3': [48.25, -0.6],
+    'Left wing 3': [7.5, 21], 'Top 3': [25, 27.6], 'Right wing 3': [42.5, 21] };
+
+  dash.draw('map', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Half-court shot map');
+      const tip = d3.select(el).append('div').attr('class', 'sp-tip').style('display', 'none');
+      return { svg, tip, uid: 'sp' + Math.random().toString(36).slice(2, 8) };
+    },
+    update(el, { svg, tip, uid }) {
+      const z = dash.data('zones'), sh = dash.data('selshots');
+      if (z.status !== 'loading' && sh.status !== 'loading') el.classList.remove('dash-skeleton');
+      d3.select(el).selectAll('.sp-msg').remove();
+      if (z.status === 'error' || sh.status === 'error') { svg.selectAll('*').remove(); d3.select(el).append('div').attr('class', 'sp-msg').text("Couldn't load the shots."); return; }
+      if (z.status !== 'ok' || sh.status !== 'ok' || !z.data) { svg.selectAll('*').remove(); return; }
+      const p = window.spParams();
+      const W = Math.min(640, Math.max(280, el.clientWidth));
+      const k = W / 50, H = (TOPY - BASE) * k;
+      svg.attr('viewBox', `0 0 ${W} ${H}`);
+      svg.selectAll('*').remove();
+      const X = (x) => x * k, Y = (y) => (y - BASE) * k;
+      const line = d3.line().x((d) => X(d[0])).y((d) => Y(d[1]));
+      const circle = (cx, cy, r) => arcPts(r, 0, 2 * Math.PI, 64).map(([x, y]) => [x - 25 + cx, y + cy]);
+      const defs = svg.append('defs');
+      defs.append('clipPath').attr('id', uid + 'in').append('path').attr('d', line(insideArc()) + 'Z');
+      defs.append('clipPath').attr('id', uid + 'out').append('path').attr('clip-rule', 'evenodd')
+        .attr('d', line([[0, BASE], [50, BASE], [50, TOPY], [0, TOPY]]) + 'Z' + line(insideArc()) + 'Z');
+      defs.append('clipPath').attr('id', uid + 'court').append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', H);
+
+      const byZone = new Map(z.data.map((r) => [r.Zone, r]));
+      const good = (pps) => (p.side === 'Nebraska' ? pps - 1.0 : 1.0 - pps);
+      const ast = !!p.assister;
+      const fillFor = (r) => {
+        if (ast) {
+          if (!r || !r.FGA) return 'transparent';
+          return `color-mix(in srgb, ${dash.colors[0]} ${Math.round(Math.min(1, r.Share / 35) * 75 + 8)}%, transparent)`;
+        }
+        if (!r || r.FGA < window.spMinShade || r.PPS == null) return 'transparent';
+        const g = Math.max(-1, Math.min(1, good(r.PPS) / 0.5));
+        const pct = Math.round(Math.abs(g) * 70);
+        return `color-mix(in srgb, ${g >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'} ${pct}%, transparent)`;
+      };
+      const zl = svg.append('g');
+      const dots = window.spMode === 'dots';
+      if (!dots) {
+        const shape = (name, d, clip, rule) => zl.append('path').attr('d', d).attr('fill-rule', rule || 'nonzero')
+          .attr('clip-path', `url(#${uid}${clip})`).style('fill', fillFor(byZone.get(name)))
+          .style('stroke', 'var(--color-border-line)').style('stroke-width', 0.8).datum(name);
+        shape('Rim', line(circle(25, 0, 4)) + 'Z', 'court');
+        shape('Short 2', line(circle(25, 0, 14)) + 'Z' + line(circle(25, 0, 4)) + 'Z', 'in', 'evenodd');
+        shape('Long 2', line(insideArc()) + 'Z' + line(circle(25, 0, 14)) + 'Z', 'court', 'evenodd');
+        Object.entries(zoneShapes).forEach(([name, pts]) => shape(name, line(pts) + 'Z', 'out'));
+      }
+      // Court lines.
+      const g = svg.append('g').attr('class', 'sp-lines');
+      g.append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', H);
+      g.append('path').attr('d', line([[25 - CX, BASE], [25 - CX, cornerY], ...arcPts(R3, Math.PI - Math.atan2(cornerY, CX), Math.atan2(cornerY, CX)), [25 + CX, cornerY], [25 + CX, BASE]]));
+      g.append('rect').attr('x', X(19)).attr('y', Y(BASE)).attr('width', 12 * k).attr('height', (13.75 - BASE) * k);
+      g.append('path').attr('d', line(arcPts(6, 0, Math.PI, 32).map(([x, y]) => [x, y + 13.75])));
+      g.append('path').attr('d', line(arcPts(4, 0, Math.PI, 24)));
+      g.append('line').attr('x1', X(22)).attr('x2', X(28)).attr('y1', Y(-1.25)).attr('y2', Y(-1.25)).style('stroke-width', 2);
+      g.append('circle').attr('cx', X(25)).attr('cy', Y(0)).attr('r', 0.75 * k);
+
+      if (dots) {
+        const pts = sh.data;
+        svg.append('g').selectAll('circle').data(pts.filter((s) => !s.Made)).join('circle')
+          .attr('cx', (s) => X(s.X)).attr('cy', (s) => Y(s.Y)).attr('r', Math.max(2.5, 0.42 * k))
+          .style('fill', 'none').style('stroke', 'var(--color-fg-muted)').style('stroke-width', 1.2).style('opacity', 0.75);
+        svg.append('g').selectAll('circle').data(pts.filter((s) => s.Made)).join('circle')
+          .attr('cx', (s) => X(s.X)).attr('cy', (s) => Y(s.Y)).attr('r', Math.max(2.5, 0.42 * k))
+          .style('fill', (s) => (ast ? window.spColor(s.Shooter) : dash.colors[0])).style('opacity', 0.85);
+        if (!pts.length) d3.select(el).append('div').attr('class', 'sp-msg').text('No shots match these filters.');
+      } else {
+        const lab = svg.append('g');
+        window.spZones.forEach((name) => {
+          const r = byZone.get(name); const [lx, ly] = labelAt[name];
+          const corner = name.includes('corner');
+          const t = lab.append('text').attr('class', 'sp-zlabel').attr('x', X(lx)).attr('y', Y(ly));
+          if (!r || !r.FGA) { t.append('tspan').attr('class', 'sp-zsmall').text(ast ? '0' : 'no shots'); return; }
+          if (ast) {
+            t.append('tspan').attr('class', 'sp-zbig').attr('x', X(lx)).attr('dy', 0).text(r.FGA);
+            t.append('tspan').attr('class', 'sp-zsmall').attr('x', X(lx)).attr('dy', '1.3em').text(corner ? `${Math.round(r.Share)}%` : `${Math.round(r.Share)}% · ${r.Points} pts`);
+            return;
+          }
+          t.append('tspan').attr('class', 'sp-zbig').attr('x', X(lx)).attr('dy', 0).text(window.spPps(r.PPS));
+          if (corner) {
+            t.append('tspan').attr('class', 'sp-zsmall').attr('x', X(lx)).attr('dy', '1.25em').text(`${Math.round(r.Share)}%`);
+          } else {
+            t.append('tspan').attr('class', 'sp-zsmall').attr('x', X(lx)).attr('dy', '1.3em').text(`${window.spPct(r.Share)}% · ${Math.round(r['FG%'])}% FG`);
+            if (r.FGA < window.spMinShade) t.append('tspan').attr('class', 'sp-zsmall').attr('x', X(lx)).attr('dy', '1.2em').text(`${r.FGA} FGA`);
+          }
+        });
+        zl.selectAll('path')
+          .on('pointerenter pointermove', function (event, name) {
+            const r = byZone.get(name); if (!r) return;
+            const [px, py] = d3.pointer(event, el);
+            tip.style('display', null); tip.selectAll('*').remove();
+            tip.append('div').attr('class', 'sp-tip-name').text(name);
+            if (ast) {
+              tip.append('div').text(`${r.FGA} assists, ${r.Points} points · ${window.spPct(r.Share)}% of his assists`);
+              const tw0 = tip.node().offsetWidth, th0 = tip.node().offsetHeight;
+              let lx0 = px + 12; if (lx0 + tw0 > el.clientWidth) lx0 = Math.max(0, px - tw0 - 12);
+              let ly0 = py - th0 - 8; if (ly0 < 0) ly0 = py + 14;
+              tip.style('left', lx0 + 'px').style('top', ly0 + 'px');
+              return;
+            }
+            tip.append('div').text(`${r.Made} of ${r.FGA} (${r.FGA ? window.spPct(r['FG%']) : '—'}%) · ${r.PPS != null ? window.spPps(r.PPS) : '—'} pts/shot`);
+            tip.append('div').text(`${r.Share != null ? window.spPct(r.Share) : '—'}% of shots in this view`);
+            if (r['Rest PPS'] != null) tip.append('div').attr('class', 'sp-tip-muted').text(`Rest: ${window.spPct(r['Rest share'])}% of shots, ${window.spPps(r['Rest PPS'])} pts/shot`);
+            const tw = tip.node().offsetWidth, th = tip.node().offsetHeight;
+            let lx = px + 12; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 12);
+            let ly = py - th - 8; if (ly < 0) ly = py + 14;
+            tip.style('left', lx + 'px').style('top', ly + 'px');
+          })
+          .on('pointerleave', () => tip.style('display', 'none'));
+      }
+    },
+  });
+</script>
+
+<script>
+  // Grouped bar charts: this view against the rest, by zone.
+  const barChart = (field, restField, fmt, axisFmt) => ({
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img');
+      const tip = d3.select(el).append('div').attr('class', 'sp-tip').style('display', 'none');
+      return { svg, tip };
+    },
+    update(el, { svg, tip }) {
+      const z = dash.data('zones');
+      if (z.status !== 'loading') el.classList.remove('dash-skeleton');
+      d3.select(el).selectAll('.sp-msg').remove();
+      if (z.status === 'error') { svg.selectAll('*').remove(); d3.select(el).append('div').attr('class', 'sp-msg').text("Couldn't load the shots."); return; }
+      if (z.status !== 'ok' || !z.data) { svg.selectAll('*').remove(); return; }
+      const rows = z.data.filter((r) => !r.Total);
+      if (!rows.some((r) => r.FGA)) { svg.selectAll('*').remove(); d3.select(el).append('div').attr('class', 'sp-msg').text('No shots match these filters.'); return; }
+      const hasRest = rows.some((r) => r[restField] != null);
+      svg.attr('aria-label', `Bar chart of ${field === 'Share' ? 'share of shots' : 'points per shot'} by zone${hasRest ? ', this view beside the rest' : ''}`);
+      const W = Math.max(280, el.clientWidth);
+      const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)');
+      let maxw = 0; rows.forEach((r) => { probe.text(r.Zone); maxw = Math.max(maxw, probe.node().getComputedTextLength()); });
+      probe.remove();
+      const left = Math.ceil(maxw) + 12, right = 44, top = 4, bottom = 26;
+      const band = hasRest ? 30 : 22;
+      const H = top + rows.length * band + bottom;
+      svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+      svg.selectAll('*').remove();
+      const hi = d3.max(rows, (r) => Math.max(r[field] || 0, r[restField] || 0)) || 1;
+      const x = d3.scaleLinear().domain([0, hi * 1.08]).nice().range([left, W - right]);
+      const y = d3.scaleBand().domain(rows.map((r) => r.Zone)).range([top, top + rows.length * band]).padding(0.18);
+      svg.append('g').attr('class', 'sp-gridl').attr('transform', `translate(0,${top + rows.length * band})`)
+        .call(d3.axisBottom(x).ticks(W < 420 ? 3 : 5).tickSize(-(rows.length * band)).tickFormat('')).call((g) => g.select('.domain').remove());
+      svg.append('g').attr('transform', `translate(0,${top + rows.length * band})`).call(d3.axisBottom(x).ticks(W < 420 ? 3 : 5).tickFormat(axisFmt));
+      svg.append('g').attr('transform', `translate(${left},0)`).call(d3.axisLeft(y).tickSize(0)).call((g) => g.select('.domain').remove());
+      const sub = hasRest ? y.bandwidth() / 2 : y.bandwidth();
+      const g = svg.append('g');
+      rows.forEach((r) => {
+        const y0 = y(r.Zone);
+        const small = r.FGA < window.spMinShade;
+        if (r[field] != null) {
+          g.append('rect').attr('x', x(0)).attr('y', y0).attr('height', sub - 1).attr('width', Math.max(0, x(r[field]) - x(0)))
+            .style('fill', dash.colors[0]).style('opacity', small ? 0.45 : 1);
+          g.append('text').attr('class', 'sp-vlabel').attr('x', x(r[field]) + 4).attr('y', y0 + sub / 2).attr('dy', '0.35em').text(fmt(r[field]));
+        }
+        if (hasRest && r[restField] != null) {
+          g.append('rect').attr('x', x(0)).attr('y', y0 + sub).attr('height', sub - 1).attr('width', Math.max(0, x(r[restField]) - x(0)))
+            .style('fill', 'var(--cds-chart-muted)');
+          g.append('text').attr('class', 'sp-vlabel').attr('x', x(r[restField]) + 4).attr('y', y0 + sub * 1.5).attr('dy', '0.35em').text(fmt(r[restField]));
+        }
+        g.append('rect').attr('x', 0).attr('y', y0).attr('width', W).attr('height', y.bandwidth()).attr('fill', 'transparent')
+          .on('pointerenter pointermove', (event) => {
+            const [px, py] = d3.pointer(event, el);
+            tip.style('display', null); tip.selectAll('*').remove();
+            tip.append('div').attr('class', 'sp-tip-name').text(r.Zone);
+            tip.append('div').text(`This view: ${r.Made} of ${r.FGA}, ${r.Share != null ? window.spPct(r.Share) : '—'}% of shots, ${r.PPS != null ? window.spPps(r.PPS) : '—'} pts/shot`);
+            if (hasRest) tip.append('div').attr('class', 'sp-tip-muted').text(`Rest: ${r['Rest FGA']} shots, ${r['Rest share'] != null ? window.spPct(r['Rest share']) : '—'}%, ${r['Rest PPS'] != null ? window.spPps(r['Rest PPS']) : '—'} pts/shot`);
+            const tw = tip.node().offsetWidth, th = tip.node().offsetHeight;
+            let lx = px + 12; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 12);
+            let ly = py - th - 8; if (ly < 0) ly = py + 14;
+            tip.style('left', lx + 'px').style('top', ly + 'px');
+          })
+          .on('pointerleave', () => tip.style('display', 'none'));
+      });
+    },
+  });
+  dash.draw('mix', barChart('Share', 'Rest share', (v) => window.spPct(v) + '%', (v) => v + '%'));
+  dash.draw('pps', barChart('PPS', 'Rest PPS', window.spPps, d3.format('.1f')));
+
+  dash.draw('rows', (tbody) => {
+    const z = dash.data('zones');
+    const msg = (text) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 8; td.className = 'sp-msg'; td.textContent = text; tr.appendChild(td); tbody.replaceChildren(tr); };
+    if (z.status === 'error') { msg("Couldn't load the shots."); return; }
+    if (z.status !== 'ok' || !z.data) { tbody.replaceChildren(); return; }
+    const { key, dir } = window.spSort;
+    const zonesRows = z.data.filter((r) => !r.Total).sort((a, b) => {
+      const va = a[key], vb = b[key];
+      if (va == null && vb == null) return 0; if (va == null) return 1; if (vb == null) return -1;
+      const c = typeof va === 'string' ? va.localeCompare(vb) : va - vb;
+      return dir === 'asc' ? c : -c;
+    });
+    const rows = zonesRows.concat(z.data.filter((r) => r.Total));
+    const opt = (f) => (v) => (v == null ? '—' : f(v));
+    const cols = [['Zone', (v) => v], ['FGA', String], ['Share', opt(window.spPct)], ['FG%', opt(window.spPct)], ['PPS', opt(window.spPps)],
+      ['Assisted %', opt(window.spPct)], ['Rest share', opt(window.spPct)], ['Rest PPS', opt(window.spPps)]];
+    const p = window.spParams();
+    tbody.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr');
+      if (r.Total) tr.className = r.Zone === 'All 3s' ? 'sp-total' : '';
+      if (!r.Total && r.FGA < window.spMinShade) tr.className = 'sp-muted';
+      cols.forEach(([k, f]) => {
+        const td = document.createElement('td'); td.textContent = f(r[k]);
+        if (k === 'PPS' && r.PPS != null && r['Rest PPS'] != null && r.FGA >= 15) {
+          const diff = (r.PPS - r['Rest PPS']) * (p.side === 'Nebraska' ? 1 : -1);
+          if (diff >= 0.1) td.className = 'sp-up'; else if (diff <= -0.1) td.className = 'sp-down';
+        }
+        tr.appendChild(td);
+      });
+      return tr;
+    }));
+  });
+</script>
+
+<script>
+  // Assist network: a directed chord diagram, passer to scorer.
+  dash.draw('network', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img')
+        .attr('aria-label', "Chord diagram of Nebraska's assisted baskets from passer to scorer");
+      const tip = d3.select(el).append('div').attr('class', 'sp-tip').style('display', 'none');
+      return { svg, tip };
+    },
+    update(el, { svg, tip }) {
+      const a = dash.data('assistnet');
+      if (a.status !== 'loading') el.classList.remove('dash-skeleton');
+      d3.select(el).selectAll('.sp-msg').remove();
+      svg.selectAll('*').remove();
+      if (a.status === 'error') { d3.select(el).append('div').attr('class', 'sp-msg').text("Couldn't load the assists."); return; }
+      if (a.status !== 'ok' || !a.data) return;
+      if (!a.data.length) { d3.select(el).append('div').attr('class', 'sp-msg').text('No assisted baskets match these filters.'); return; }
+      const p = window.spParams();
+      const names = [...new Set(a.data.flatMap((r) => [r.Passer, r.Scorer]))]
+        .sort((x, y) => (window.spRoster.indexOf(x) + 1 || 99) - (window.spRoster.indexOf(y) + 1 || 99));
+      const idx = new Map(names.map((n, i) => [n, i]));
+      const M = names.map(() => names.map(() => 0));
+      const P = names.map(() => names.map(() => 0));
+      a.data.forEach((r) => { M[idx.get(r.Passer)][idx.get(r.Scorer)] += r.Assists; P[idx.get(r.Passer)][idx.get(r.Scorer)] += r.Points; });
+      const given = names.map((_, i) => d3.sum(M[i])), got = names.map((_, j) => d3.sum(M, (row) => row[j]));
+      const W = Math.min(620, Math.max(300, el.clientWidth));
+      const narrow = W < 460;
+      const margin = narrow ? 62 : 92;
+      const R = Math.max(80, W / 2 - margin), thick = 12;
+      svg.attr('viewBox', `${-W / 2} ${-W / 2} ${W} ${W}`);
+      const chords = d3.chordDirected().padAngle(0.035).sortSubgroups(d3.descending).sortChords(d3.descending)(M);
+      const arc = d3.arc().innerRadius(R).outerRadius(R + thick);
+      const ribbon = d3.ribbonArrow().radius(R - 1).padAngle(1 / R);
+      const picked = p.assister && idx.has(p.assister) ? idx.get(p.assister) : -1;
+      const baseOp = (c) => (picked < 0 ? 0.62 : c.source.index === picked ? 0.85 : 0.08);
+      const ribbons = svg.append('g').selectAll('path').data(chords).join('path')
+        .attr('d', ribbon).style('fill', (c) => window.spColor(names[c.source.index]))
+        .style('fill-opacity', baseOp).style('stroke', 'var(--color-panel)').style('stroke-width', 0.5);
+      const place = (event) => {
+        const [px, py] = d3.pointer(event, el);
+        const tw = tip.node().offsetWidth, th = tip.node().offsetHeight;
+        let lx = px + 12; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 12);
+        let ly = py - th - 8; if (ly < 0) ly = py + 14;
+        tip.style('left', lx + 'px').style('top', ly + 'px');
+      };
+      ribbons.on('pointerenter pointermove', function (event, c) {
+        ribbons.style('fill-opacity', (o) => (o === c ? 0.95 : 0.06));
+        const i = c.source.index, j = c.target.index;
+        tip.style('display', null); tip.selectAll('*').remove();
+        tip.append('div').attr('class', 'sp-tip-name').text(`${names[i]} → ${names[j]}`);
+        tip.append('div').text(`${M[i][j]} assists, ${P[i][j]} points`);
+        if (M[j][i]) tip.append('div').attr('class', 'sp-tip-muted').text(`Other way: ${M[j][i]} assists, ${P[j][i]} points`);
+        place(event);
+      }).on('pointerleave', () => { ribbons.style('fill-opacity', baseOp); tip.style('display', 'none'); });
+
+      const groups = svg.append('g').selectAll('g').data(chords.groups).join('g');
+      groups.append('path').attr('class', 'sp-arc').attr('d', arc).attr('tabindex', 0)
+        .attr('role', 'button').attr('aria-label', (g) => `${names[g.index]}: ${given[g.index]} assists given, ${got[g.index]} received. Filter the map to his assists.`)
+        .style('fill', (g) => window.spColor(names[g.index]))
+        .on('pointerenter pointermove', function (event, g) {
+          ribbons.style('fill-opacity', (c) => (c.source.index === g.index || c.target.index === g.index ? 0.85 : 0.05));
+          tip.style('display', null); tip.selectAll('*').remove();
+          tip.append('div').attr('class', 'sp-tip-name').text(names[g.index]);
+          tip.append('div').text(`Assists given: ${given[g.index]} · received: ${got[g.index]}`);
+          const top = names.map((n, j) => [n, M[g.index][j]]).filter((x) => x[1]).sort((x, y) => y[1] - x[1]).slice(0, 3);
+          if (top.length) tip.append('div').attr('class', 'sp-tip-muted').text('Most to: ' + top.map(([n, v]) => `${window.spShort(n)} ${v}`).join(', '));
+          place(event);
+        })
+        .on('pointerleave', () => { ribbons.style('fill-opacity', baseOp); tip.style('display', 'none'); })
+        .on('click', (event, g) => dash.setParams({ side: 'Nebraska', assister: p.assister === names[g.index] ? '' : names[g.index] }))
+        .on('keydown', (event, g) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); dash.setParams({ side: 'Nebraska', assister: p.assister === names[g.index] ? '' : names[g.index] }); } });
+      groups.append('text').attr('class', (g) => 'sp-name' + (g.index === picked ? ' sp-picked' : ''))
+        .each(function (g) { g.mid = (g.startAngle + g.endAngle) / 2; })
+        .attr('dy', '0.35em')
+        .attr('transform', (g) => `rotate(${(g.mid * 180) / Math.PI - 90}) translate(${R + thick + 6})${g.mid > Math.PI ? ' rotate(180)' : ''}`)
+        .attr('text-anchor', (g) => (g.mid > Math.PI ? 'end' : 'start'))
+        .text((g) => (narrow ? window.spShort(names[g.index]) : names[g.index]));
+    },
+  });
+
+  dash.draw('duoRows', (tbody) => {
+    const a = dash.data('assistnet');
+    const msg = (text) => { const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 6; td.className = 'sp-msg'; td.textContent = text; tr.appendChild(td); tbody.replaceChildren(tr); };
+    if (a.status === 'error') { msg("Couldn't load the assists."); return; }
+    if (a.status !== 'ok' || !a.data) { tbody.replaceChildren(); return; }
+    if (!a.data.length) { msg('No assisted baskets match these filters.'); return; }
+    tbody.replaceChildren(...a.data.slice(0, 12).map((r) => {
+      const tr = document.createElement('tr');
+      ['Passer', 'Scorer', 'Assists', 'Points', 'Threes', 'Rim'].forEach((k) => {
+        const td = document.createElement('td'); td.textContent = String(r[k]); tr.appendChild(td);
+      });
+      return tr;
+    }));
+  });
+</script>
+</main>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">How it works</a></span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,111 @@
+/* Nebrasketball Analytics: site theme.
+   The chart pages use these variables, so colors, type and spacing are set here. */
+:root {
+  --scarlet: #d00000;
+  --cream: #f6f2ea;
+  --color-bg: #faf8f4;
+  --color-panel: #ffffff;
+  --color-fg: #1d1b19;
+  --color-fg-muted: #6b6560;
+  --color-border-line: #e4ded5;
+  --color-ok: #2e8b57;
+  --color-warn: #c98a12;
+  --color-bad: #c0392b;
+  --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px;
+  --cds-font-size-body: 15px;
+  --cds-font-size-heading: 18px;
+  --cds-font-size-title: clamp(26px, 4vw, 36px);
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 12px; --cds-gap-lg: 20px; --cds-gap-xl: 32px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 20px; --cds-pad-xl: 32px;
+  --cds-radius: 10px;
+  --cds-chart-muted: #c9c2b8;
+  --cds-chart-grid: #eee9e1;
+  --cds-chart-axis: #cfc7bc;
+  --cds-chart-reference: #8f877e;
+  --cds-text-secondary: #6b6560;
+  --cds-surface-popover: #ffffff;
+  --cds-border: #e4ded5;
+  --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, 0.12);
+  --c1: #d00000; --c2: #3b6ea8; --c3: #d49a1f; --c4: #2a9d8f; --c5: #7b5ea7; --c6: #e07a2f;
+  --c7: #5c9e4a; --c8: #c45a8c; --c9: #8c6a4f; --c10: #4fa3c7; --c11: #9a9a3a; --c12: #7a7a7a;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #141312;
+    --color-panel: #1e1c1a;
+    --color-fg: #f1ede7;
+    --color-fg-muted: #a8a19a;
+    --color-border-line: #34302c;
+    --color-ok: #4cbb7f;
+    --color-bad: #e5675a;
+    --cds-chart-muted: #5b554f;
+    --cds-chart-grid: #2c2926;
+    --cds-chart-axis: #4a4540;
+    --cds-text-secondary: #a8a19a;
+    --cds-surface-popover: #26231f;
+    --cds-border: #3a3632;
+    --cds-shadow-popover: 0 6px 24px rgba(0, 0, 0, 0.5);
+    --c1: #ff4d4d; --c2: #6f9fd8;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); line-height: 1.5; -webkit-font-smoothing: antialiased; }
+a { color: var(--scarlet); }
+@media (prefers-color-scheme: dark) { a { color: #ff6b6b; } }
+
+.site-header { background: var(--scarlet); color: #fff; }
+.site-header-inner { max-width: 1120px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.site-brand { color: #fff; text-decoration: none; font-family: var(--font-anthropic-serif); font-size: 22px; letter-spacing: 0.2px; }
+.site-brand b { font-weight: 700; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.site-nav a { color: rgba(255, 255, 255, 0.85); text-decoration: none; font-size: 15px; padding: 2px 0; border-bottom: 2px solid transparent; }
+.site-nav a:hover, .site-nav a[aria-current="page"] { color: #fff; border-bottom-color: #fff; }
+.site-main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 48px; }
+.site-footer { border-top: 1px solid var(--color-border-line); color: var(--color-fg-muted); font-size: 13px; }
+.site-footer-inner { max-width: 1120px; margin: 0 auto; padding: 18px 20px 28px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+/* Controls the chart pages use. */
+.dash-select { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background-color: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 8px; padding: 6px 30px 6px 10px; appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%; background-size: 5px 5px; background-repeat: no-repeat; max-width: 100%; }
+.dash-select:focus-visible { outline: 2px solid var(--scarlet); outline-offset: 1px; }
+input[type="checkbox"] { accent-color: var(--scarlet); }
+
+/* Placeholder while data loads. */
+.dash-skeleton { position: relative; color: transparent !important; }
+.dash-skeleton > * { visibility: hidden; }
+.dash-skeleton::after { content: ""; position: absolute; inset: 0; min-height: 1em; min-width: 2.5em; border-radius: 6px;
+  background: linear-gradient(90deg, var(--color-border-line), var(--cds-chart-grid), var(--color-border-line)); background-size: 200% 100%; }
+@media (prefers-reduced-motion: no-preference) { .dash-skeleton::after { animation: skel 1.4s ease-in-out infinite; } }
+@keyframes skel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+b.dash-skeleton, span.dash-skeleton { display: inline-block; vertical-align: middle; min-width: 2.5em; }
+
+/* Home page. */
+.home-hero { padding: 8px 0 28px; }
+.home-hero h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: clamp(30px, 5vw, 46px); margin: 0 0 10px; line-height: 1.1; }
+.home-hero p { margin: 0; font-size: 17px; max-width: 46em; color: var(--color-fg-muted); }
+.home-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin: 0 0 28px; }
+.home-stat { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 16px 18px; }
+.home-stat .v { font-family: var(--font-anthropic-serif); font-size: 32px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.home-stat .l { color: var(--color-fg-muted); font-size: 13px; margin-top: 4px; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+.home-card { display: block; text-decoration: none; color: inherit; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 22px; border-top: 4px solid var(--scarlet); transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.home-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); }
+.home-card h2 { margin: 0 0 6px; font-size: 20px; }
+.home-card p { margin: 0; color: var(--color-fg-muted); }
+.home-card .go { display: inline-block; margin-top: 12px; color: var(--scarlet); font-weight: 600; }
+.prose { max-width: 46em; }
+.prose h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0 0 12px; }
+.prose h2 { font-size: 20px; margin: 28px 0 8px; }
+.prose li { margin: 4px 0; }
+.notes-list { font-size: 14px; color: var(--color-fg-muted); }
+
+/* The hidden attribute always wins over a class's display. */
+[hidden] { display: none !important; }
+/* Name columns in the assist-connections table read left to right. */
+#duos th:nth-child(2), #duos td:nth-child(2) { text-align: left; }

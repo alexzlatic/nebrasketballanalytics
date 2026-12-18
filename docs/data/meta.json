@@ -1,0 +1,113 @@
+{
+ "updated": "2026-12-18T20:21:50+00:00",
+ "source": "ESPN play-by-play",
+ "games": [
+  {
+   "Game": "401919780",
+   "Date": "2026-11-03T00:30Z",
+   "Opponent": "Le Moyne Dolphins",
+   "Opp": "LEM",
+   "Site": "Home",
+   "Result": "W 106-64"
+  },
+  {
+   "Game": "401909532",
+   "Date": "2026-11-08T00:00Z",
+   "Opponent": "Providence Friars",
+   "Opp": "PROV",
+   "Site": "Neutral",
+   "Result": "W 67-58"
+  },
+  {
+   "Game": "401926062",
+   "Date": "2026-11-12T02:00Z",
+   "Opponent": "Lindenwood Lions",
+   "Opp": "LIN",
+   "Site": "Home",
+   "Result": "W 94-60"
+  },
+  {
+   "Game": "401926063",
+   "Date": "2026-11-15T18:00Z",
+   "Opponent": "Boise State Broncos",
+   "Opp": "BOIS",
+   "Site": "Neutral",
+   "Result": "W 102-75"
+  },
+  {
+   "Game": "401926064",
+   "Date": "2026-11-19T01:30Z",
+   "Opponent": "South Dakota Coyotes",
+   "Opp": "SDAK",
+   "Site": "Home",
+   "Result": "W 73-47"
+  },
+  {
+   "Game": "401902281",
+   "Date": "2026-11-22T17:00Z",
+   "Opponent": "Butler Bulldogs",
+   "Opp": "BTLR",
+   "Site": "Neutral",
+   "Result": "W 76-74"
+  },
+  {
+   "Game": "401926065",
+   "Date": "2026-11-25T22:00Z",
+   "Opponent": "Southern Jaguars",
+   "Opp": "SOU",
+   "Site": "Home",
+   "Result": "W 101-72"
+  },
+  {
+   "Game": "401921878",
+   "Date": "2026-12-03T01:30Z",
+   "Opponent": "Ohio State Buckeyes",
+   "Opp": "OSU",
+   "Site": "Home",
+   "Result": "L 75-85"
+  },
+  {
+   "Game": "401909497",
+   "Date": "2026-12-05T18:00Z",
+   "Opponent": "Creighton Bluejays",
+   "Opp": "CREI",
+   "Site": "Away",
+   "Result": "W 78-73"
+  },
+  {
+   "Game": "401921884",
+   "Date": "2026-12-09T01:09Z",
+   "Opponent": "Penn State Nittany Lions",
+   "Opp": "PSU",
+   "Site": "Away",
+   "Result": "W 98-69"
+  },
+  {
+   "Game": "401921690",
+   "Date": "2026-12-13T00:00Z",
+   "Opponent": "Missouri Tigers",
+   "Opp": "MIZ",
+   "Site": "Neutral",
+   "Result": "W 83-75"
+  },
+  {
+   "Game": "401920927",
+   "Date": "2026-12-18T00:00Z",
+   "Opponent": "Mount St. Mary's Mountaineers",
+   "Opp": "MSM",
+   "Site": "Home",
+   "Result": "W 105-47"
+  }
+ ],
+ "checks": [
+  {
+   "Game": "401921884",
+   "Opp": "PSU",
+   "notes": [
+    "Nebraska TO: play-by-play 11, box score 16",
+    "PSU FGA: play-by-play 59, box score 60",
+    "PSU ORB: play-by-play 10, box score 11"
+   ]
+  }
+ ]
+}
