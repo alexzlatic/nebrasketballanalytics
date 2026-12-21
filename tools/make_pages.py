@@ -6,7 +6,7 @@ import hashlib, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_NAME = "Nebrasketball Analytics"
-NAV = [("onoff.html", "Ratings"), ("shots.html", "Shots"), ("about.html", "Method")]
+NAV = [("onoff.html", "Ratings"), ("shots.html", "Shots"), ("quality.html", "Shot quality"), ("winprob.html", "Win probability"), ("about.html", "Method")]
 
 PAGES = {
     "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.",
@@ -15,6 +15,10 @@ PAGES = {
                        data={"stints": "data/stints.json"}, params={"view": "season", "games": [], "gamesSet": False, "players": [], "playersSet": False}),
     "shots.html": dict(title="Shots & assists", desc="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.",
                        data={"shots": "data/shots.json"}, params={"side": "Nebraska", "shooter": "", "assister": "", "games": [], "gamesSet": False, "onc": [], "offc": []}),
+    "quality.html": dict(title="Shot quality", desc="Which Husker shots were the best looks, who takes them, and who makes more than expected.",
+                         data={"shots": "data/shots.json"}, params={"player": "", "minFga": 20}),
+    "winprob.html": dict(title="Win probability", desc="How Nebraska's win probability moved in every game, and which Huskers moved it most while on the floor.",
+                         data={"wp": "data/winprob.json"}, params={"game": "", "player": "", "per40": False}),
     "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 

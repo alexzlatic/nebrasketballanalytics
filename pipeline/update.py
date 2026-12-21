@@ -6,7 +6,12 @@
    seconds, points for and against, and each side's possession inputs.
 3. Build docs/data/shots.json: every field-goal attempt with its location, zone,
    shooter, assister and the five Huskers on the floor.
-4. Write docs/data/meta.json with the games included, the update time and any
+4. Build docs/data/winprob.json: ESPN's win probability after every play, the
+   time each Husker was on the floor, each game's biggest swings, and win
+   probability added (WPA) while each player was on the court.
+5. Add an expected-points value (xPts) to every shot from a simple model fit on
+   every shot in Nebraska's games (see fit_shot_model).
+6. Write docs/data/meta.json with the games included, the update time and any
    checks that didn't match the box score.
 
 Run:  python pipeline/update.py            (uses the cache, fetches new games)
@@ -153,8 +158,20 @@ def process(d):
         for a in team["statistics"][0]["athletes"]:
             names.setdefault(a["athlete"]["id"], a["athlete"]["displayName"])
     plays = d["plays"]  # ESPN's order
+    wp_by_play = {}
+    for w in d.get("winprobability") or []:
+        h = w.get("homeWinPercentage")
+        if h is None:
+            continue
+        tie = w.get("tiePercentage") or 0
+        wp_by_play[w.get("playId")] = h if neb_home else max(0.0, 1 - h - tie)
+    series, moments = [], []
+    wpa = defaultdict(float)
+    intervals = defaultdict(list)
+    prev_wp = None
 
     on = {pid for pid, b in box.items() if b["team"] == TEAM_ID and b["starter"]}
+    entered = {pid: 0.0 for pid in on}
     S = defaultdict(lambda: defaultdict(float))
     team_feed = defaultdict(lambda: defaultdict(int))
     shots, warnings = [], []
@@ -172,6 +189,27 @@ def process(d):
             S[pid]["pf"] += ns - prev_n
             S[pid]["pa"] += os_ - prev_o
         prev_t, prev_n, prev_o = max(prev_t, t), ns, os_
+        wp = wp_by_play.get(p.get("id"))
+        if wp is not None:
+            if prev_wp is not None:
+                delta = wp - prev_wp
+                for q in on:
+                    wpa[q] += delta
+                # Plays logged at the same moment are one swing: ESPN's value can bounce
+                # between them (fouls, free throws, dead-ball rebounds), so keep the net change.
+                moment = (per, p["clock"]["displayValue"])
+                if moments and moments[-1]["key"] == moment:
+                    moments[-1]["after"] = wp
+                    moments[-1]["plays"].append((delta, p["text"]))
+                    moments[-1]["score"] = f"{ns}-{os_}"
+                else:
+                    moments.append({"key": moment, "t": t, "before": prev_wp, "after": wp, "plays": [(delta, p["text"])],
+                                    "score": f"{ns}-{os_}"})
+            if series and series[-1][0] == round(t, 1):
+                series[-1][1] = round(wp, 3)
+            else:
+                series.append([round(t, 1), round(wp, 3)])
+            prev_wp = wp
         k = kind(p)
         if k is None:
             continue
@@ -180,6 +218,10 @@ def process(d):
         pid = parts[0]["athlete"]["id"] if parts else None
         if k in ("IN", "OUT"):
             if team == TEAM_ID and pid:
+                if k == "IN" and pid not in on:
+                    entered[pid] = t
+                elif k == "OUT" and pid in on:
+                    intervals[pid].append([round(entered.pop(pid, t)), round(t)])
                 (on.add if k == "IN" else on.discard)(pid)
                 nxt = plays[i + 1] if i + 1 < len(plays) else None
                 if len(on) != 5 and not (nxt and kind(nxt) in ("IN", "OUT")):
@@ -209,6 +251,7 @@ def process(d):
     end = 2400 + (last_period - 2) * 300
     for pid in on:
         S[pid]["secs"] += end - prev_t
+        intervals[pid].append([round(entered.pop(pid, prev_t)), round(end)])
 
     # Checks against the box score, at team level (what the on/off numbers depend on).
     bt = box_teams(d)
@@ -231,7 +274,91 @@ def process(d):
                        "NEB pts": int(s["pf"]), "Opp pts": int(s["pa"]),
                        "Off FGA": int(s["ofga"]), "Off ORB": int(s["oorb"]), "Off TO": int(s["oto"]), "Off FTA": int(s["ofta"]),
                        "Def FGA": int(s["dfga"]), "Def ORB": int(s["dorb"]), "Def TO": int(s["dto"]), "Def FTA": int(s["dfta"])})
-    return game, stints, shots, warnings
+    swings = []
+    for mo in moments:
+        net = mo["after"] - mo["before"]
+        if abs(net) < 0.01:
+            continue
+        # describe the moment by the plays that moved it the way it went
+        skip = ("subbing", "timeout", "Timeout", "End of", "Jump Ball")
+        plays_ = [pl for pl in mo["plays"] if not any(k in pl[1] for k in skip)] or mo["plays"]
+        movers = [pl for pl in plays_ if pl[0] * net > 0] or plays_
+        top = sorted(movers, key=lambda pl: -abs(pl[0]))[:2]
+        texts = []
+        for pl in movers:  # keep game order
+            if pl in top and pl[1] not in texts:
+                texts.append(pl[1])
+        swings.append({"t": round(mo["t"]), "period": mo["key"][0], "clock": mo["key"][1], "before": round(mo["before"], 3),
+                       "after": round(mo["after"], 3), "delta": round(net, 3), "text": "; ".join(texts[:2]) or movers[0][1],
+                       "score": mo["score"]})
+    swings.sort(key=lambda w: -abs(w["delta"]))
+    wpgame = {**game, "length": end, "periods": last_period, "series": series, "swings": swings[:8],
+              "onCourt": {box[pid]["name"]: iv for pid, iv in intervals.items() if pid in box and box[pid]["team"] == TEAM_ID},
+              "wpa": {box[pid]["name"]: round(v, 4) for pid, v in wpa.items() if pid in box and box[pid]["team"] == TEAM_ID},
+              "seconds": {r["Player"]: r["Seconds"] for r in stints}}
+    if not series:
+        warnings.append("no win probability in ESPN's feed")
+    return game, stints, shots, warnings, wpgame
+
+
+# ---------------------------------------------------------------- shot model
+
+def logistic_fit(X, y, iters=50, ridge=1e-3):
+    """Logistic regression by Newton's method (no dependencies)."""
+    k = len(X[0])
+    w = [0.0] * k
+    for _ in range(iters):
+        g = [0.0] * k
+        H = [[ridge if i == j else 0.0 for j in range(k)] for i in range(k)]
+        for xi, yi in zip(X, y):
+            z = sum(a * b for a, b in zip(w, xi))
+            pr = 1 / (1 + math.exp(-max(-30, min(30, z))))
+            for i in range(k):
+                g[i] += (yi - pr) * xi[i]
+                for j in range(k):
+                    H[i][j] += pr * (1 - pr) * xi[i] * xi[j]
+        # solve H * step = g (small system, Gaussian elimination)
+        A = [row[:] + [g[i]] for i, row in enumerate(H)]
+        for c in range(k):
+            piv = max(range(c, k), key=lambda r: abs(A[r][c]))
+            A[c], A[piv] = A[piv], A[c]
+            for r in range(k):
+                if r != c and A[c][c]:
+                    f = A[r][c] / A[c][c]
+                    A[r] = [a - f * b for a, b in zip(A[r], A[c])]
+        step = [A[i][k] / A[i][i] if A[i][i] else 0.0 for i in range(k)]
+        w = [a + b for a, b in zip(w, step)]
+        if max(abs(x) for x in step) < 1e-8:
+            break
+    return w
+
+
+def shot_features(s):
+    d = s["Dist"]
+    if not s["Three"]:
+        # two slopes: the drop-off from the rim (first 6 ft), then the rest of the floor
+        return "two", [1.0, min(d, 6.0), max(0.0, d - 6.0)]
+    if s["Zone"].endswith("corner 3"):
+        return "corner3", [1.0]
+    return "break3", [1.0, max(0.0, d - 22)]
+
+
+def fit_shot_model(shots):
+    """Expected FG% from distance: twos (one slope inside 6 ft, another beyond), corner threes
+    (a constant) and above-the-break threes (falling with distance past 22 ft).
+    Fit on every shot in Nebraska's games, both teams."""
+    groups = defaultdict(lambda: ([], []))
+    for s in shots:
+        g, x = shot_features(s)
+        groups[g][0].append(x)
+        groups[g][1].append(1 if s["Made"] else 0)
+    model = {g: logistic_fit(X, y) for g, (X, y) in groups.items()}
+    for s in shots:
+        g, x = shot_features(s)
+        pr = 1 / (1 + math.exp(-sum(a * b for a, b in zip(model[g], x))))
+        s["xFG"] = round(pr, 4)
+        s["xPts"] = round(pr * (3 if s["Three"] else 2), 4)
+    return {g: [round(v, 6) for v in w] for g, w in model.items()}
 
 
 # ---------------------------------------------------------------- main
@@ -241,20 +368,23 @@ def main():
     ap.add_argument("--refetch", action="store_true", help="download every game again")
     args = ap.parse_args()
     ids = finished_games()
-    games, stints, shots, checks = [], [], [], []
+    games, stints, shots, checks, wpgames = [], [], [], [], []
     for gid in ids:
         d = load_game(gid, refetch=args.refetch)
         if not d.get("plays"):
             print(f"{gid}: no play-by-play yet, skipping")
             continue
-        g, st, sh, w = process(d)
-        games.append(g); stints += st; shots += sh
+        g, st, sh, w, wg = process(d)
+        games.append(g); stints += st; shots += sh; wpgames.append(wg)
         if w:
             checks.append({"Game": gid, "Opp": g["Opp"], "notes": w})
         print(f"{gid} {g['Opp']}: {len(st)} players, {len(sh)} shots" + (f", {len(w)} notes" if w else ""))
     games.sort(key=lambda g: g["Date"])
+    wpgames.sort(key=lambda g: g["Date"])
+    model = fit_shot_model(shots)
     os.makedirs(OUT, exist_ok=True)
-    new = {"stints": {"rows": stints}, "shots": {"rows": shots}}
+    new = {"stints": {"rows": stints}, "shots": {"rows": shots, "model": model},
+           "winprob": {"games": wpgames}}
     meta_path = os.path.join(OUT, "meta.json")
     old_meta = json.load(open(meta_path)) if os.path.exists(meta_path) else {}
     changed = old_meta.get("games") != games or old_meta.get("checks") != checks

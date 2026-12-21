@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shot quality · Nebrasketball Analytics</title>
+<meta name="description" content="Which Husker shots were the best looks, who takes them, and who makes more than expected.">
+<meta property="og:title" content="Shot quality · Nebrasketball Analytics">
+<meta property="og:description" content="Which Husker shots were the best looks, who takes them, and who makes more than expected.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=e482c7cb8e">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>window.SITE = {"data": {"shots": "data/shots.json"}, "params": {"player": "", "minFga": 20}};</script>
+<script src="assets/charts.js?v=009ca25ca3"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-brand" href="index.html" aria-label="Nebrasketball Analytics, home">
+      <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
+      <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
+    </a>
+    <nav class="site-nav" aria-label="Main"><a href="onoff.html">Ratings</a><a href="shots.html">Shots</a><a href="quality.html" aria-current="page">Shot quality</a><a href="winprob.html">Win probability</a><a href="about.html">Method</a><span class="site-nav-bar" aria-hidden="true"></span></nav>
+  </div>
+</header>
+<main class="site-main" id="dash-root">
+<div class="a-wrap">
+  <h1 class="a-title" id="title">Good looks, or good shooting?</h1>
+  <p class="a-lede" id="lede">Every shot gets an expected value: what an average shooter in Nebraska's games scores from that spot. Nebraska's shots have been worth <b data-draw="nebX">—</b> expected points, and the Huskers have scored <b data-draw="nebA">—</b>. Opponents have had looks worth <b data-draw="oppX">—</b> and scored <b data-draw="oppA">—</b>. <span data-draw="ledeTake"></span></p>
+
+  <section class="a-card" id="map-card">
+    <h2>What a shot is worth, by spot on the floor</h2>
+    <p class="a-sub">Shading is expected points per shot from the model: deep scarlet is the best value on the floor, pale grey the worst. Pick a player to drop his shots on top. Hover or tap anywhere for the value at that spot.</p>
+    <div class="a-bar">
+      <label class="a-ctl" for="q-player">Shots <select class="dash-select" id="q-player" data-draw="playerPick" aria-label="Whose shots to show"></select></label>
+      <span class="a-legend"><span><i class="a-ramp" id="q-ramp"></i></span><span data-draw="rampLabel">—</span></span>
+    </div>
+    <div class="a-chart" data-draw="valueMap" style="max-width: 760px; width: 100%; margin: 0 auto; min-height: 0"></div>
+    <p class="a-sub" data-draw="mapNote" style="text-align: center; margin: 0 auto"></p>
+  </section>
+
+  <section class="a-card" id="quad-card">
+    <h2>Shot selection vs. shot making</h2>
+    <p class="a-sub">Left to right is how good a player's looks are on average. Bottom to top is how much better (or worse) he shoots than an average shooter taking those same shots. Circle size is attempts. Players with fewer than <span data-draw="minFga">—</span> shots are left out.</p>
+    <div class="a-chart" data-draw="quad" style="min-height: 420px"></div>
+  </section>
+
+  <section class="a-card" id="diet-card">
+    <h2>Shot diet</h2>
+    <p class="a-sub">Where each player's attempts come from, from the best-value shots on the left to the worst on the right. Sorted by the share that are prime looks: at the rim or from the corners.</p>
+    <div class="a-legend" data-draw="dietKey"></div>
+    <div class="a-chart" data-draw="diet" style="min-height: 320px"></div>
+  </section>
+
+  <section class="a-card" id="table-card">
+    <h2>By player</h2>
+    <div class="a-table-wrap">
+      <table class="a-table">
+        <thead><tr>
+          <th>Player</th><th>FGA</th><th>Expected pts/shot</th><th>Actual pts/shot</th><th>Above expected</th><th>Points above expected</th><th>Prime looks</th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+    <p class="a-sub">How the model works: it estimates the chance a shot goes in from its distance, with separate curves for twos, corner threes and other threes, fit on all of this season's shots in Nebraska's games by both teams. It doesn't know who's guarding the shooter or how much time is left, so a contested shot and an open one from the same spot count the same.</p>
+  </section>
+</div>
+
+<script>
+  window.qCats = [
+    { key: 'Rim', label: 'Rim', color: '#d00000', test: (s) => s.Zone === 'Rim' },
+    { key: 'Corner 3', label: 'Corner 3', color: '#ec6f5c', test: (s) => s.Zone.endsWith('corner 3') },
+    { key: 'Above-break 3', label: 'Other 3', color: '#f5b7a9', test: (s) => s.Three && !s.Zone.endsWith('corner 3') },
+    { key: 'Short 2', label: 'Short 2 (4–14 ft)', color: '#cfd5dc', test: (s) => s.Zone === 'Short 2' },
+    { key: 'Long 2', label: 'Long 2', color: '#8a919c', test: (s) => s.Zone === 'Long 2' },
+  ];
+  window.qShots = () => { const d = dash.data('shots'); return d.status === 'ok' ? d.data : []; };
+  window.qModel = () => { const d = dash.data('shots'); return d.status === 'ok' && d.meta ? d.meta.model : null; };
+  window.qMin = () => { const v = Number(dash.params().minFga); return Number.isFinite(v) && v > 0 ? v : 20; };
+  // Expected points at a spot (feet, hoop at 25,0), from the fitted model.
+  window.qXpts = (x, y) => {
+    const m = window.qModel(); if (!m) return null;
+    const d = Math.hypot(x - 25, y);
+    const three = (y <= 4.66 && Math.abs(x - 25) >= 21.65) || (y > 4.66 && d >= 22.146);
+    const sig = (z) => 1 / (1 + Math.exp(-z));
+    if (!three) { const w = m.two; return 2 * sig(w[0] + w[1] * Math.min(d, 6) + w[2] * Math.max(0, d - 6)); }
+    if (y <= 5) return 3 * sig(m.corner3[0]);
+    const w = m.break3; return 3 * sig(w[0] + w[1] * Math.max(0, d - 22));
+  };
+  window.qPlayers = () => {
+    const by = new Map();
+    window.qShots().forEach((s) => {
+      if (s.Side !== 'Nebraska') return;
+      const r = by.get(s.Shooter) || { name: s.Shooter, n: 0, x: 0, a: 0, cats: {} };
+      r.n += 1; r.x += s.xPts; r.a += s.Pts;
+      const c = window.qCats.find((k) => k.test(s)); r.cats[c.key] = (r.cats[c.key] || 0) + 1;
+      by.set(s.Shooter, r);
+    });
+    return [...by.values()].map((r) => ({ ...r, xp: r.x / r.n, ap: r.a / r.n, above: r.a / r.n - r.x / r.n, pae: r.a - r.x,
+      prime: ((r.cats['Rim'] || 0) + (r.cats['Corner 3'] || 0)) / r.n }));
+  };
+  window.qTeam = (side) => {
+    const sh = window.qShots().filter((s) => s.Side === side);
+    if (!sh.length) return null;
+    return { n: sh.length, xp: d3.mean(sh, (s) => s.xPts), ap: d3.mean(sh, (s) => s.Pts) };
+  };
+  window.qRamp = (v) => d3.interpolateRgb('#eef0f3', '#d00000')(Math.max(0, Math.min(1, (v - 0.75) / (1.5 - 0.75))) ** 1.15);
+</script>
+
+<script>
+  const f2 = d3.format('.2f');
+  dash.draw('nebX', (el) => { const t = window.qTeam('Nebraska'); el.textContent = t ? f2(t.xp) : '—'; });
+  dash.draw('nebA', (el) => { const t = window.qTeam('Nebraska'); el.textContent = t ? f2(t.ap) : '—'; });
+  dash.draw('oppX', (el) => { const t = window.qTeam('Opponent'); el.textContent = t ? f2(t.xp) : '—'; });
+  dash.draw('oppA', (el) => { const t = window.qTeam('Opponent'); el.textContent = t ? f2(t.ap) : '—'; });
+  dash.draw('ledeTake', (el) => {
+    const n = window.qTeam('Nebraska'), o = window.qTeam('Opponent');
+    if (!n || !o) { el.textContent = ''; return; }
+    const qGap = n.xp - o.xp, mGap = (n.ap - n.xp) - (o.ap - o.xp);
+    el.textContent = Math.abs(qGap) < Math.abs(mGap) / 3
+      ? "The two sides get nearly the same quality of looks, so Nebraska's edge comes from making them."
+      : qGap > 0 ? 'Nebraska gets better looks than it gives up, and that accounts for much of its edge.'
+                 : 'Opponents get better looks than Nebraska does, and Nebraska wins by out-shooting them anyway.';
+  });
+  dash.draw('minFga', (el) => { el.textContent = String(window.qMin()); });
+  document.querySelectorAll('#q-ramp').forEach((el) => { el.style.background = `linear-gradient(90deg, ${d3.range(0, 1.01, 0.1).map((t) => window.qRamp(0.75 + t * 0.75)).join(',')})`; });
+  dash.draw('rampLabel', (el) => { el.textContent = window.qModel() ? '0.75 to 1.50 expected points per shot' : '—'; });
+
+  dash.draw('playerPick', (sel) => {
+    const p = dash.params();
+    const players = window.qPlayers().sort((a, b) => b.n - a.n);
+    sel.replaceChildren(new Option('Just the map', ''), new Option("All Nebraska shots", '__neb'), ...players.map((r) => new Option(`${r.name} (${r.n})`, r.name)), new Option("Opponents' shots", '__opp'));
+    sel.value = [...sel.options].some((o) => o.value === p.player) ? p.player : '';
+    sel.onchange = () => dash.setParams({ player: sel.value });
+  });
+
+  dash.draw('valueMap', {
+    mount(el) {
+      const wrap = d3.select(el).append('div').style('position', 'relative').style('width', '100%');
+      const canvas = wrap.append('canvas').style('position', 'absolute').style('inset', '0').attr('aria-hidden', 'true');
+      const svg = wrap.append('svg').attr('role', 'img').style('position', 'relative');
+      const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none');
+      return { wrap, canvas, svg, tip, key: null };
+    },
+    update(el, s) {
+      if (!window.qModel()) return;
+      const BASE = -5.25, TOPY = 32, R3 = 22.146, CX = 21.65;
+      const W = Math.min(760, Math.max(300, el.clientWidth)), k = W / 50, H = (TOPY - BASE) * k;
+      s.wrap.style('height', H + 'px');
+      const X = (x) => x * k, Y = (y) => (TOPY - y) * k;          // basket at the bottom
+      const key = `${W}`;
+      if (s.key !== key) {
+        s.key = key;
+        const dpr = window.devicePixelRatio || 1, cv = s.canvas.node();
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+        const ctx = cv.getContext('2d'); const cell = Math.max(2, Math.round(3 * dpr));
+        for (let py = 0; py < cv.height; py += cell) for (let px = 0; px < cv.width; px += cell) {
+          const fx = (px / dpr) / k, fy = TOPY - (py / dpr) / k;
+          ctx.fillStyle = window.qRamp(window.qXpts(fx, fy)); ctx.fillRect(px, py, cell, cell);
+        }
+      }
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H)
+        .attr('aria-label', 'Half-court map shaded by expected points per shot');
+      svg.selectAll('*').remove();
+      const arc = (r, a0, a1, cx = 25, cy = 0, n = 64) => d3.range(n + 1).map((i) => { const a = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+      const line = d3.line().x((d) => X(d[0])).y((d) => Y(d[1]));
+      const cY = Math.sqrt(R3 * R3 - CX * CX), a0 = Math.atan2(cY, CX);
+      const g = svg.append('g').attr('fill', 'none').attr('stroke', 'rgba(255,255,255,.95)').attr('stroke-width', 1.3);
+      g.append('path').attr('d', line([[25 - CX, BASE], [25 - CX, cY], ...arc(R3, Math.PI - a0, a0), [25 + CX, cY], [25 + CX, BASE]]));
+      g.append('rect').attr('x', X(19)).attr('y', Y(13.75)).attr('width', 12 * k).attr('height', (13.75 - BASE) * k);
+      g.append('path').attr('d', line(arc(6, 0, Math.PI, 25, 13.75, 40)));
+      g.append('circle').attr('cx', X(25)).attr('cy', Y(0)).attr('r', 0.75 * k);
+      g.append('line').attr('x1', X(22)).attr('x2', X(28)).attr('y1', Y(-1.25)).attr('y2', Y(-1.25)).attr('stroke-width', 2.5);
+      // value labels at a few spots
+      const spots = [[25, 2.2, 'Rim'], [25, 10, 'Paint'], [10, 12, 'Long 2'], [1.7, 0, 'Corner'], [25, 25.5, 'Top 3']];
+      svg.append('g').selectAll('text').data(spots).join('text').attr('x', (d) => X(d[0])).attr('y', (d) => Y(d[1]))
+        .attr('text-anchor', 'middle').style('font-size', W < 480 ? '10.5px' : '12px').style('font-weight', 650).style('fill', '#000')
+        .style('paint-order', 'stroke').style('stroke', 'rgba(255,255,255,.85)').style('stroke-width', 3)
+        .text((d) => f2(window.qXpts(d[0], d[1])));
+      // overlay shots
+      const p = dash.params();
+      let shots = [];
+      if (p.player === '__neb') shots = window.qShots().filter((q) => q.Side === 'Nebraska');
+      else if (p.player === '__opp') shots = window.qShots().filter((q) => q.Side === 'Opponent');
+      else if (p.player) shots = window.qShots().filter((q) => q.Side === 'Nebraska' && q.Shooter === p.player);
+      const r = Math.max(2.2, 0.36 * k);
+      svg.append('g').selectAll('circle').data(shots).join('circle').attr('cx', (q) => X(q.X)).attr('cy', (q) => Y(q.Y)).attr('r', r)
+        .attr('fill', (q) => (q.Made ? '#000' : 'rgba(255,255,255,.85)')).attr('stroke', '#000').attr('stroke-width', 1).attr('opacity', 0.8);
+      const note = document.querySelector('[data-draw="mapNote"]');
+      if (note) {
+        if (!shots.length) note.textContent = '';
+        else {
+          const xp = d3.mean(shots, (q) => q.xPts), ap = d3.mean(shots, (q) => q.Pts);
+          note.textContent = `${shots.length} shots, black made and white missed. Expected ${f2(xp)} points per shot, actual ${f2(ap)}.`;
+        }
+      }
+      svg.append('rect').attr('width', W).attr('height', H).attr('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [mx, my] = d3.pointer(ev, svg.node());
+          const fx = mx / k, fy = TOPY - my / k, v = window.qXpts(fx, fy);
+          const d = Math.hypot(fx - 25, fy);
+          const three = (fy <= 4.66 && Math.abs(fx - 25) >= 21.65) || (fy > 4.66 && d >= 22.146);
+          const [px, py] = d3.pointer(ev, el);
+          s.tip.style('display', null).selectAll('*').remove();
+          s.tip.append('div').append('b').text(`${f2(v)} expected points`);
+          s.tip.append('div').attr('class', 'm').text(`${Math.round(d)} ft, a ${three ? '3' : '2'}-pointer made ${Math.round((v / (three ? 3 : 2)) * 100)}% of the time`);
+          const tw = s.tip.node().offsetWidth;
+          let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+          s.tip.style('left', lx + 'px').style('top', Math.max(0, py - 56) + 'px');
+        })
+        .on('pointerleave', () => s.tip.style('display', 'none'));
+    },
+  });
+  dash.draw('mapNote', () => {});
+
+  dash.draw('quad', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Scatter of shot quality against shot making by player');
+      const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none');
+      return { svg, tip, first: true };
+    },
+    update(el, s) {
+      const rows = window.qPlayers().filter((r) => r.n >= window.qMin());
+      const team = window.qTeam('Nebraska');
+      if (!rows.length || !team) { s.svg.selectAll('*').remove(); return; }
+      const W = Math.max(300, el.clientWidth), H = W < 520 ? 360 : 440;
+      const m = { t: 30, r: 24, b: 44, l: 70 };
+      const xs = d3.extent(rows, (r) => r.xp), ys = d3.extent(rows.map((r) => r.above).concat([0]));
+      const px = (xs[1] - xs[0]) * 0.18 || 0.05, py = (ys[1] - ys[0]) * 0.15 || 0.05;
+      const x = d3.scaleLinear().domain([Math.min(xs[0], team.xp) - px, Math.max(xs[1], team.xp) + px]).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain([ys[0] - py, ys[1] + py]).range([H - m.b, m.t]);
+      const rr = d3.scaleSqrt().domain([0, d3.max(rows, (r) => r.n)]).range([0, W < 520 ? 18 : 26]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H);
+      svg.selectAll('*').remove();
+      // quadrant tints and names
+      const qx = x(team.xp), qy = y(0);
+      svg.append('rect').attr('x', qx).attr('y', m.t).attr('width', W - m.r - qx).attr('height', qy - m.t).attr('fill', 'rgba(208,0,0,.05)');
+      const qn = [
+        [W - m.r - 6, m.t + 14, 'end', 'Good looks, cashing in'],
+        [m.l + 6, m.t + 14, 'start', 'Tough shots, made anyway'],
+        [W - m.r - 6, H - m.b - 8, 'end', 'Good looks, not falling'],
+        [m.l + 6, H - m.b - 8, 'start', 'Tough shots, not falling'],
+      ];
+      svg.append('g').selectAll('text').data(qn).join('text').attr('x', (d) => d[0]).attr('y', (d) => d[1]).attr('text-anchor', (d) => d[2])
+        .style('font-size', '12.5px').style('fill', '#8a919c').style('font-stretch', '112%').text((d) => d[3]);
+      svg.append('g').attr('class', 'a-grid').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickSize(-(H - m.t - m.b)).tickFormat('')).call((a) => a.select('.domain').remove());
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.2f')));
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat(d3.format('+.2f')));
+      svg.append('line').attr('x1', qx).attr('x2', qx).attr('y1', m.t).attr('y2', H - m.b).attr('stroke', '#000').attr('stroke-opacity', 0.5).attr('stroke-dasharray', '3 3');
+      svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', qy).attr('y2', qy).attr('stroke', '#000').attr('stroke-opacity', 0.5).attr('stroke-dasharray', '3 3');
+      svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').style('font-size', '12.5px').style('fill', '#3d434d')
+        .text('Shot quality: expected points per shot');
+      svg.append('text').attr('transform', `translate(13,${(m.t + H - m.b) / 2}) rotate(-90)`).attr('text-anchor', 'middle').style('font-size', '12.5px').style('fill', '#3d434d')
+        .text('Shot making: points per shot above expected');
+      svg.append('text').attr('x', qx + 4).attr('y', m.t - 8).style('font-size', '11.5px').style('fill', '#6a717c').text(`Team average ${f2(team.xp)}`);
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const g = svg.append('g');
+      rows.sort((a, b) => b.n - a.n).forEach((r, i) => {
+        const c = g.append('circle').attr('cx', x(r.xp)).attr('cy', y(r.above)).attr('r', s.first && !reduce ? 0 : rr(r.n))
+          .attr('fill', r.above >= 0 ? 'rgba(208,0,0,.78)' : 'rgba(79,109,143,.78)').attr('stroke', '#fff').attr('stroke-width', 1.5);
+        if (s.first && !reduce) c.transition().delay(i * 50).duration(500).ease(d3.easeBackOut).attr('r', rr(r.n));
+        const last = r.name.split(' ').slice(1).join(' ') || r.name;
+        g.append('text').attr('x', x(r.xp) + rr(r.n) + 4).attr('y', y(r.above)).attr('dy', '0.35em').style('font-size', '12px').style('fill', '#000')
+          .style('paint-order', 'stroke').style('stroke', '#fff').style('stroke-width', 3).text(last);
+        g.append('circle').attr('cx', x(r.xp)).attr('cy', y(r.above)).attr('r', Math.max(10, rr(r.n))).attr('fill', 'transparent')
+          .on('pointermove', (ev) => {
+            const [mx, my] = d3.pointer(ev, el);
+            s.tip.style('display', null).selectAll('*').remove();
+            s.tip.append('div').append('b').text(r.name);
+            s.tip.append('div').text(`${r.n} shots: ${f2(r.xp)} expected, ${f2(r.ap)} actual points per shot`);
+            s.tip.append('div').attr('class', 'm').text(`${r.pae >= 0 ? '+' : '−'}${Math.abs(r.pae).toFixed(1)} points vs. an average shooter on the same shots`);
+            const tw = s.tip.node().offsetWidth;
+            let lx = mx + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, mx - tw - 14);
+            s.tip.style('left', lx + 'px').style('top', Math.max(0, my - 64) + 'px');
+          })
+          .on('pointerleave', () => s.tip.style('display', 'none'));
+      });
+      s.first = false;
+    },
+  });
+
+  dash.draw('dietKey', (el) => {
+    el.replaceChildren(...window.qCats.map((c) => { const sp = document.createElement('span'); const i = document.createElement('i'); i.className = 'a-sw'; i.style.background = c.color; const t = document.createElement('span'); t.textContent = c.label; sp.append(i, t); return sp; }));
+  });
+  dash.draw('diet', {
+    mount(el) { const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', "Stacked bars of each player's shot mix"); const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none'); return { svg, tip }; },
+    update(el, s) {
+      const rows = window.qPlayers().filter((r) => r.n >= window.qMin()).sort((a, b) => b.prime - a.prime);
+      if (!rows.length) { s.svg.selectAll('*').remove(); return; }
+      const W = Math.max(300, el.clientWidth), rowH = 28;
+      const probe = s.svg.append('text').style('font-size', '13px');
+      let lw = 0; rows.forEach((r) => { probe.text(r.name); lw = Math.max(lw, probe.node().getComputedTextLength()); }); probe.remove();
+      const m = { t: 4, r: 52, b: 24, l: Math.ceil(lw) + 14 };
+      const H = m.t + rows.length * rowH + m.b;
+      const x = d3.scaleLinear().domain([0, 1]).range([m.l, W - m.r]);
+      const y = d3.scaleBand().domain(rows.map((r) => r.name)).range([m.t, m.t + rows.length * rowH]).padding(0.25);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H); svg.selectAll('*').remove();
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat(d3.format('.0%')));
+      rows.forEach((r) => {
+        let acc = 0; const y0 = y(r.name);
+        svg.append('text').attr('x', m.l - 10).attr('y', y0 + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end').style('font-size', '13px').text(r.name);
+        window.qCats.forEach((c) => {
+          const v = (r.cats[c.key] || 0) / r.n; if (!v) return;
+          svg.append('rect').attr('x', x(acc)).attr('width', Math.max(0, x(acc + v) - x(acc) - 1)).attr('y', y0).attr('height', y.bandwidth()).attr('fill', c.color)
+            .on('pointermove', (ev) => {
+              const [mx, my] = d3.pointer(ev, el);
+              s.tip.style('display', null).selectAll('*').remove();
+              s.tip.append('div').append('b').text(`${r.name}: ${c.label}`);
+              s.tip.append('div').text(`${r.cats[c.key]} of ${r.n} shots (${Math.round(v * 100)}%)`);
+              const tw = s.tip.node().offsetWidth; let lx = mx + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, mx - tw - 14);
+              s.tip.style('left', lx + 'px').style('top', Math.max(0, my - 50) + 'px');
+            })
+            .on('pointerleave', () => s.tip.style('display', 'none'));
+          acc += v;
+        });
+        svg.append('text').attr('x', W - m.r + 8).attr('y', y0 + y.bandwidth() / 2).attr('dy', '0.35em').style('font-size', '12px').style('fill', '#6a717c')
+          .style('font-variant-numeric', 'tabular-nums').text(`${Math.round(r.prime * 100)}%`);
+      });
+    },
+  });
+
+  const sgn = (v, dp) => { const t = Math.abs(v).toFixed(dp); return Number(t) === 0 ? t : (v > 0 ? '+' : '−') + t; };
+  dash.draw('rows', (tb) => {
+    const rows = window.qPlayers().sort((a, b) => b.n - a.n);
+    tb.replaceChildren(...rows.map((r) => {
+      const tr = document.createElement('tr'); if (r.n < window.qMin()) tr.className = 'a-muted';
+      [r.name, String(r.n), f2(r.xp), f2(r.ap), sgn(r.above, 2), sgn(r.pae, 1), Math.round(r.prime * 100) + '%']
+        .forEach((v, i) => { const td = document.createElement('td'); td.textContent = v; if ((i === 4 || i === 5) && r.n >= window.qMin()) td.className = r.above >= 0 ? 'a-pos' : 'a-neg'; tr.appendChild(td); });
+      return tr;
+    }));
+  });
+</script>
+</main>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
+  </div>
+</footer>
+</body>
+</html>

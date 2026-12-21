@@ -1,0 +1,292 @@
+<div class="a-wrap">
+  <h1 class="a-title" id="title">Who moves Nebraska's win odds</h1>
+  <p class="a-lede" id="lede">ESPN estimates Nebraska's chance of winning after every play. Adding up those changes while each Husker is on the floor gives <b>win probability added</b>: plus-minus that counts a big shot in a tight game far more than garbage time. This season, Nebraska gained the most with <b data-draw="leadName">—</b> on the floor, <b data-draw="leadVal">—</b> wins' worth across <span data-draw="leadGames">—</span> games.</p>
+
+  <section class="a-card" id="tension-card">
+    <h2>Every game, from tip to final</h2>
+    <p class="a-sub">Each strip is one game. Scarlet means Nebraska was likely to win at that moment, blue means the opponent was, and white is a toss-up. Tap a game to open it below.</p>
+    <div class="a-ribbons" data-draw="ribbons" role="group" aria-label="Games"></div>
+  </section>
+
+  <section class="a-card" id="game-card">
+    <h2 data-draw="gameTitle">—</h2>
+    <div class="a-bar">
+      <label class="a-ctl" for="wp-game">Game <select class="dash-select" id="wp-game" data-draw="gamePick" aria-label="Game"></select></label>
+      <label class="a-ctl" for="wp-player">Highlight <select class="dash-select" id="wp-player" data-draw="playerPick" aria-label="Player to highlight"></select></label>
+    </div>
+    <p class="a-sub" data-draw="playerNote"></p>
+    <div class="a-chart" data-draw="wpChart"></div>
+    <div class="a-legend">
+      <span><i class="a-sw" style="background: rgba(208,0,0,.16)"></i>Nebraska favored</span>
+      <span><i class="a-sw" style="background: rgba(79,109,143,.18)"></i>Opponent favored</span>
+      <span id="band-key" hidden><i class="a-sw" style="background: rgba(0,0,0,.06); border: 1px solid #d8dce1"></i>Highlighted player on the floor</span>
+      <span><i class="a-sw" style="background: #000; border-radius: 50%; width: 9px; height: 9px"></i>Biggest swings</span>
+    </div>
+  </section>
+
+  <section class="a-card" id="swings-card">
+    <h2>Biggest swings in this game</h2>
+    <ol class="a-swings" data-draw="swings"></ol>
+  </section>
+
+  <section class="a-card" id="leaders-card">
+    <h2>Win probability added on the floor, this season</h2>
+    <div class="a-bar">
+      <div class="a-seg" role="group" aria-label="Show">
+        <button type="button" data-per40="0">Total</button>
+        <button type="button" data-per40="1">Per 40 minutes</button>
+      </div>
+    </div>
+    <p class="a-sub">Wins' worth of probability gained while each player was on the floor. Players with under 60 minutes are faded. Like plus-minus, it credits all five players on the court, so it reflects the lineups a player shared as well as his own play.</p>
+    <div class="a-chart" data-draw="leaders" style="min-height: 380px"></div>
+  </section>
+</div>
+
+<script>
+  window.wpDay = d3.timeFormat('%b %-d');
+  window.wpGames = () => { const d = dash.data('wp'); return d.status === 'ok' && d.meta ? d.meta.games : []; };
+  window.wpSel = () => {
+    const gs = window.wpGames(); const p = dash.params();
+    return gs.find((g) => g.Game === p.game) || gs[gs.length - 1] || null;
+  };
+  window.wpLabel = (g) => `${window.wpDay(new Date(g.Date))} ${g.Site === 'Away' ? 'at' : 'vs'} ${g.Opp}`;
+  window.wpColor = (wp) => {
+    // steel (opponent favored) to white (toss-up) to scarlet (Nebraska favored)
+    const t = Math.max(0, Math.min(1, wp));
+    return t >= 0.5 ? d3.interpolateRgb('#ffffff', '#d00000')(Math.pow((t - 0.5) * 2, 0.8))
+                    : d3.interpolateRgb('#ffffff', '#4f6d8f')(Math.pow((0.5 - t) * 2, 0.8));
+  };
+  window.wpClock = (t, periods) => {
+    const per = t < 1200 ? 1 : t < 2400 ? 2 : 3 + Math.floor((t - 2400) / 300);
+    const end = per <= 2 ? per * 1200 : 2400 + (per - 2) * 300;
+    const rem = Math.max(0, end - t);
+    const name = per === 1 ? '1st half' : per === 2 ? '2nd half' : (per === 3 ? 'OT' : `${per - 2}OT`);
+    return `${Math.floor(rem / 60)}:${String(Math.round(rem % 60)).padStart(2, '0')} ${name}`;
+  };
+  window.wpSeason = () => {
+    const gs = window.wpGames(); const by = new Map();
+    gs.forEach((g) => Object.entries(g.wpa).forEach(([n, v]) => {
+      const s = by.get(n) || { name: n, wpa: 0, secs: 0, gp: 0 };
+      s.wpa += v; s.secs += g.seconds[n] || 0; s.gp += 1; by.set(n, s);
+    }));
+    return [...by.values()].filter((s) => s.secs > 0);
+  };
+</script>
+
+<script>
+  dash.draw('leadName', (el) => { const s = window.wpSeason().filter((x) => x.secs >= 3600).sort((a, b) => b.wpa - a.wpa)[0]; el.textContent = s ? s.name : '—'; });
+  dash.draw('leadVal', (el) => { const s = window.wpSeason().filter((x) => x.secs >= 3600).sort((a, b) => b.wpa - a.wpa)[0]; el.textContent = s ? `+${s.wpa.toFixed(2)}` : '—'; });
+  dash.draw('leadGames', (el) => { const s = window.wpSeason().filter((x) => x.secs >= 3600).sort((a, b) => b.wpa - a.wpa)[0]; el.textContent = s ? String(s.gp) : '—'; });
+
+  dash.draw('ribbons', (el) => {
+    const gs = window.wpGames(); const sel = window.wpSel();
+    if (!gs.length) { el.replaceChildren(); const d = dash.data('wp'); if (d.status === 'error') { const m = document.createElement('p'); m.className = 'a-msg'; m.textContent = "Couldn't load win probability."; el.appendChild(m); } return; }
+    el.replaceChildren(...gs.map((g) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'a-ribbon';
+      b.setAttribute('aria-pressed', String(sel && sel.Game === g.Game));
+      const name = document.createElement('span'); name.textContent = window.wpLabel(g);
+      const cv = document.createElement('canvas'); cv.setAttribute('aria-hidden', 'true');
+      const res = document.createElement('span'); res.className = 'res'; res.textContent = g.Result.replace('-', '–');
+      b.append(name, cv, res);
+      b.setAttribute('aria-label', `${window.wpLabel(g)}, ${g.Result}. Open this game.`);
+      b.addEventListener('click', () => { dash.setParams({ game: g.Game }); document.getElementById('game-card')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+      requestAnimationFrame(() => {
+        const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+        if (!w) return;
+        cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+        const ctx = cv.getContext('2d'); const L = g.length || 2400;
+        let j = 0;
+        for (let px = 0; px < cv.width; px++) {
+          const t = (px / cv.width) * L;
+          while (j < g.series.length - 1 && g.series[j + 1][0] <= t) j++;
+          ctx.fillStyle = window.wpColor(g.series[j] ? g.series[j][1] : 0.5);
+          ctx.fillRect(px, 0, 1, cv.height);
+        }
+        ctx.fillStyle = 'rgba(255,255,255,.9)';
+        [1200].concat(L > 2400 ? d3.range(2400, L, 300) : []).forEach((t) => ctx.fillRect(Math.round((t / L) * cv.width), 0, Math.max(1, dpr), cv.height));
+      });
+      return b;
+    }));
+  });
+
+  dash.draw('gamePick', (sel) => {
+    const gs = window.wpGames(); const g = window.wpSel();
+    sel.replaceChildren(...gs.slice().reverse().map((x) => new Option(`${window.wpLabel(x)}, ${x.Result}`, x.Game)));
+    if (g) sel.value = g.Game;
+    sel.onchange = () => dash.setParams({ game: sel.value });
+  });
+  dash.draw('playerPick', (sel) => {
+    const g = window.wpSel(); const p = dash.params();
+    const names = g ? Object.keys(g.seconds).sort((a, b) => g.seconds[b] - g.seconds[a]) : [];
+    sel.replaceChildren(new Option('Nobody', ''), ...names.map((n) => new Option(n, n)));
+    sel.value = names.includes(p.player) ? p.player : '';
+    sel.onchange = () => dash.setParams({ player: sel.value });
+  });
+  dash.draw('gameTitle', (el) => {
+    const g = window.wpSel();
+    el.textContent = g ? `${window.wpDay(new Date(g.Date))}, ${g.Site === 'Away' ? 'at' : 'vs'} ${g.Opponent}: ${g.Result.replace('-', '–')}` : 'Game';
+  });
+  dash.draw('playerNote', (el) => {
+    const g = window.wpSel(); const p = dash.params();
+    document.querySelectorAll('#band-key').forEach((k) => { k.hidden = !(g && p.player && g.seconds[p.player]); });
+    if (!g || !p.player || !g.seconds[p.player]) { el.textContent = 'Pick a player to shade the stretches he was on the floor.'; return; }
+    const v = g.wpa[p.player] || 0, m = (g.seconds[p.player] || 0) / 60;
+    el.textContent = `${p.player} played ${m.toFixed(1)} minutes. Nebraska's win probability moved ${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)} points while he was on the floor.`;
+  });
+
+  dash.draw('wpChart', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img');
+      const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none');
+      return { svg, tip, uid: 'wp' + Math.random().toString(36).slice(2, 7), drawn: null };
+    },
+    update(el, s) {
+      const g = window.wpSel(); const p = dash.params();
+      if (!g) { s.svg.selectAll('*').remove(); return; }
+      const W = Math.max(300, el.clientWidth), H = W < 520 ? 260 : 320;
+      const m = { t: 12, r: 14, b: 30, l: 44 };
+      const L = g.length || 2400;
+      const x = d3.scaleLinear().domain([0, L]).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain([0, 1]).range([H - m.b, m.t]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('aria-label', `Nebraska win probability over ${window.wpLabel(g)}, from ${Math.round(g.series[0][1] * 100)}% at the start to ${Math.round(g.series[g.series.length - 1][1] * 100)}% at the end`);
+      const key = `${g.Game}|${W}`;
+      const fresh = s.drawn !== key;
+      svg.selectAll('*').remove();
+      const defs = svg.append('defs');
+      defs.append('clipPath').attr('id', s.uid + 'a').append('rect').attr('x', 0).attr('y', 0).attr('width', W).attr('height', y(0.5));
+      defs.append('clipPath').attr('id', s.uid + 'b').append('rect').attr('x', 0).attr('y', y(0.5)).attr('width', W).attr('height', H);
+      const reveal = defs.append('clipPath').attr('id', s.uid + 'r').append('rect').attr('x', 0).attr('y', 0).attr('height', H)
+        .attr('width', fresh && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? m.l : W);
+      // on-floor bands
+      const iv = p.player && g.onCourt[p.player] ? g.onCourt[p.player] : [];
+      svg.append('g').selectAll('rect').data(iv).join('rect')
+        .attr('x', (d) => x(d[0])).attr('width', (d) => Math.max(1, x(d[1]) - x(d[0]))).attr('y', m.t).attr('height', H - m.b - m.t)
+        .attr('fill', 'rgba(0,0,0,.055)');
+      // grid + axes
+      svg.append('g').attr('class', 'a-grid').attr('transform', `translate(${m.l},0)`)
+        .call(d3.axisLeft(y).tickValues([0, 0.25, 0.5, 0.75, 1]).tickSize(-(W - m.l - m.r)).tickFormat('')).call((a) => a.select('.domain').remove());
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues([0, 0.5, 1]).tickFormat(d3.format('.0%')).tickSize(0)).call((a) => a.select('.domain').remove()).selectAll('text').attr('dx', '-4');
+      const halves = [0, 1200, 2400].concat(L > 2400 ? d3.range(2700, L + 1, 300) : []);
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`)
+        .call(d3.axisBottom(x).tickValues(halves.filter((t) => t <= L)).tickFormat((t) => (t === 0 ? 'Tip' : t === 1200 ? 'Half' : t === 2400 ? (L > 2400 ? 'End of reg.' : 'Final') : 'OT')).tickSize(4));
+      svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0.5)).attr('y2', y(0.5)).attr('stroke', '#9aa2ad').attr('stroke-dasharray', '3 3');
+      // area + line, revealed left to right on first draw
+      const pts = g.series;
+      const area = d3.area().x((d) => x(d[0])).y0(y(0.5)).y1((d) => y(d[1])).curve(d3.curveStepAfter);
+      const lineFn = d3.line().x((d) => x(d[0])).y((d) => y(d[1])).curve(d3.curveStepAfter);
+      const plot = svg.append('g').attr('clip-path', `url(#${s.uid}r)`);
+      plot.append('path').attr('d', area(pts)).attr('fill', 'rgba(208,0,0,.16)').attr('clip-path', `url(#${s.uid}a)`);
+      plot.append('path').attr('d', area(pts)).attr('fill', 'rgba(79,109,143,.18)').attr('clip-path', `url(#${s.uid}b)`);
+      plot.append('path').attr('d', lineFn(pts)).attr('fill', 'none').attr('stroke', '#000').attr('stroke-width', 1.4);
+      // swing markers
+      const sw = g.swings.slice(0, 5);
+      const marks = plot.append('g').selectAll('circle').data(sw).join('circle')
+        .attr('cx', (d) => x(d.t)).attr('cy', (d) => y(d.after)).attr('r', 4.5).attr('fill', '#000').attr('stroke', '#fff').attr('stroke-width', 1.5);
+      if (fresh) {
+        s.drawn = key;
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) reveal.transition().duration(1100).ease(d3.easeCubicInOut).attr('width', W);
+      }
+      // hover
+      const bis = d3.bisector((d) => d[0]).right;
+      const cursor = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).attr('stroke', '#000').attr('stroke-opacity', 0.25).style('display', 'none');
+      const dot = svg.append('circle').attr('r', 3.5).attr('fill', '#d00000').style('display', 'none');
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          const t = x.invert(d3.pointer(ev, svg.node())[0]);
+          const i = Math.max(0, bis(pts, t) - 1); const v = pts[i][1];
+          const near = sw.find((d) => Math.abs(x(d.t) - x(t)) < 7);
+          cursor.style('display', null).attr('x1', x(t)).attr('x2', x(t));
+          dot.style('display', null).attr('cx', x(t)).attr('cy', y(v));
+          s.tip.style('display', null).selectAll('*').remove();
+          s.tip.append('div').html('').append('b').text(`${Math.round(v * 100)}% Nebraska`);
+          s.tip.append('div').attr('class', 'm').text(near ? `${near.clock} ${near.period === 1 ? '1st half' : near.period === 2 ? '2nd half' : 'OT'}` : window.wpClock(t));
+          if (near) {
+            s.tip.append('div').text(near.text);
+            s.tip.append('div').attr('class', 'm').text(`${near.delta >= 0 ? '+' : '−'}${Math.abs(near.delta * 100).toFixed(1)} points of win probability, score ${near.score.replace('-', '–')}`);
+          }
+          const tw = s.tip.node().offsetWidth, th = s.tip.node().offsetHeight;
+          let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+          s.tip.style('left', lx + 'px').style('top', Math.max(0, py - th - 10) + 'px');
+        })
+        .on('pointerleave', () => { s.tip.style('display', 'none'); cursor.style('display', 'none'); dot.style('display', 'none'); });
+    },
+  });
+
+  dash.draw('swings', (ol) => {
+    const g = window.wpSel(); ol.replaceChildren();
+    if (!g) return;
+    if (!g.swings.length) { const li = document.createElement('li'); li.style.display = 'block'; li.className = 'a-msg'; li.textContent = 'No play moved the odds by a full point in this game.'; ol.appendChild(li); return; }
+    g.swings.forEach((w) => {
+      const li = document.createElement('li');
+      const c = document.createElement('span'); c.className = 'clk';
+      c.textContent = `${w.clock} ${w.period === 1 ? '1st' : w.period === 2 ? '2nd' : w.period === 3 ? 'OT' : (w.period - 2) + 'OT'}`;
+      const t = document.createElement('span'); t.textContent = w.text;
+      const d = document.createElement('span'); d.className = 'chg ' + (w.delta >= 0 ? 'a-pos' : 'a-neg');
+      d.textContent = `${w.delta >= 0 ? '+' : '−'}${Math.abs(w.delta * 100).toFixed(1)}`;
+      d.title = `${Math.round(w.before * 100)}% to ${Math.round(w.after * 100)}%`;
+      li.append(c, t, d); ol.appendChild(li);
+    });
+  });
+
+  dash.draw('leaders', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img');
+      const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none');
+      return { svg, tip, first: true };
+    },
+    update(el, s) {
+      const p = dash.params(); const per40 = p.per40 === true;
+      document.querySelectorAll('.a-seg button[data-per40]').forEach((b) => b.setAttribute('aria-pressed', String((b.getAttribute('data-per40') === '1') === per40)));
+      const rows = window.wpSeason().map((r) => ({ ...r, v: per40 ? (r.secs ? r.wpa / (r.secs / 2400) : 0) : r.wpa, small: r.secs < 3600 }))
+        .sort((a, b) => (a.small - b.small) || b.v - a.v);
+      if (!rows.length) { s.svg.selectAll('*').remove(); return; }
+      const W = Math.max(300, el.clientWidth), rowH = 26;
+      const probe = s.svg.append('text').style('font-size', '13px');
+      let lw = 0; rows.forEach((r) => { probe.text(r.name); lw = Math.max(lw, probe.node().getComputedTextLength()); }); probe.remove();
+      const m = { t: 6, r: 52, b: 26, l: Math.ceil(lw) + 16 };
+      const H = m.t + rows.length * rowH + m.b;
+      const ext = d3.extent(rows.flatMap((r) => [r.v, 0]));
+      const pad = (ext[1] - ext[0]) * 0.08 || 0.1;
+      const x = d3.scaleLinear().domain([ext[0] - (ext[0] < 0 ? pad : 0), ext[1] + pad]).range([m.l, W - m.r]);
+      const y = d3.scaleBand().domain(rows.map((r) => r.name)).range([m.t, m.t + rows.length * rowH]).padding(0.28);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('aria-label', `Bar chart of win probability added on the floor${per40 ? ' per 40 minutes' : ''}, by player`);
+      svg.selectAll('*').remove();
+      svg.append('g').attr('class', 'a-grid').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 480 ? 4 : 7).tickSize(-(rows.length * rowH)).tickFormat('')).call((a) => a.select('.domain').remove());
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(W < 480 ? 4 : 7).tickFormat(d3.format('+.1f')));
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', H - m.b).attr('stroke', '#000');
+      const g = svg.append('g');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      rows.forEach((r, i) => {
+        const y0 = y(r.name);
+        g.append('text').attr('x', m.l - 10).attr('y', y0 + y.bandwidth() / 2).attr('dy', '0.35em').attr('text-anchor', 'end')
+          .style('font-size', '13px').style('fill', r.small ? '#8a919c' : '#000').text(r.name);
+        const bar = g.append('rect').attr('y', y0).attr('height', y.bandwidth()).attr('rx', 2)
+          .attr('fill', r.v >= 0 ? '#d00000' : '#4f6d8f').attr('opacity', r.small ? 0.35 : 1)
+          .attr('x', x(0)).attr('width', 0);
+        const fx = Math.min(x(0), x(r.v)), fw = Math.abs(x(r.v) - x(0));
+        (s.first && !reduce ? bar.transition().delay(i * 35).duration(600).ease(d3.easeCubicOut) : bar).attr('x', fx).attr('width', fw);
+        g.append('text').attr('x', r.v >= 0 ? x(r.v) + 6 : x(0) + 6).attr('y', y0 + y.bandwidth() / 2).attr('dy', '0.35em')
+          .attr('text-anchor', 'start').style('font-size', '12px').style('fill', '#6a717c').style('font-variant-numeric', 'tabular-nums')
+          .text(d3.format('+.2f')(r.v));
+        g.append('rect').attr('x', 0).attr('y', y0 - 4).attr('width', W).attr('height', rowH).attr('fill', 'transparent')
+          .on('pointermove', (ev) => {
+            const [px, py] = d3.pointer(ev, el);
+            s.tip.style('display', null).selectAll('*').remove();
+            s.tip.append('div').append('b').text(r.name);
+            s.tip.append('div').text(`${d3.format('+.2f')(r.wpa)} wins' worth in ${r.gp} games`);
+            s.tip.append('div').attr('class', 'm').text(`${(r.secs / 60).toFixed(0)} minutes, ${d3.format('+.2f')(r.secs ? r.wpa / (r.secs / 2400) : 0)} per 40`);
+            const tw = s.tip.node().offsetWidth;
+            let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+            s.tip.style('left', lx + 'px').style('top', Math.max(0, py - 56) + 'px');
+          })
+          .on('pointerleave', () => s.tip.style('display', 'none'));
+      });
+      s.first = false;
+    },
+  });
+
+  document.querySelectorAll('.a-seg button[data-per40]').forEach((b) => b.addEventListener('click', () => dash.setParams({ per40: b.getAttribute('data-per40') === '1' })));
+</script>

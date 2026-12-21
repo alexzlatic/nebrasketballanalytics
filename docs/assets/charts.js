@@ -5,7 +5,8 @@
  *   <script>window.SITE = { data: { stints: 'data/stints.json' }, params: { view: 'season' } };</script>
  *
  * Page scripts then use `dash`:
- *   dash.data(id)            -> { status: 'loading' | 'ok' | 'error', data, message }
+ *   dash.data(id)            -> { status: 'loading' | 'ok' | 'error', data, meta, message }
+ *                               (meta is the whole file, for files that carry more than rows)
  *   dash.calc(id, {inputs, fn})  a value worked out from data files; recomputed on every render
  *   dash.draw(name, fn | {mount, update})  fills every element with data-draw="name"
  *   dash.draw(name)          redraws one drawing
@@ -118,7 +119,7 @@
     sources[id] = { status: 'loading', data: [] };
     fetch(cfg.data[id], { cache: 'no-cache' })
       .then((r) => { if (!r.ok) throw new Error(r.status + ' ' + r.statusText); return r.json(); })
-      .then((j) => { sources[id] = { status: 'ok', data: Array.isArray(j) ? j : (j.rows || j.data || j) }; schedule(); })
+      .then((j) => { sources[id] = { status: 'ok', data: Array.isArray(j) ? j : (j.rows || j.data || j), meta: Array.isArray(j) ? null : j }; schedule(); })
       .catch((e) => { console.error('[charts] load ' + id, e); sources[id] = { status: 'error', data: [], message: String(e) }; schedule(); });
   });
 
