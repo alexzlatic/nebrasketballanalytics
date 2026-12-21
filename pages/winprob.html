@@ -1,14 +1,14 @@
 <div class="a-wrap">
   <h1 class="a-title" id="title">Who moves Nebraska's win odds</h1>
-  <p class="a-lede" id="lede">ESPN estimates Nebraska's chance of winning after every play. Adding up those changes while each Husker is on the floor gives <b>win probability added</b>: plus-minus that counts a big shot in a tight game far more than garbage time. This season, Nebraska gained the most with <b data-draw="leadName">—</b> on the floor, <b data-draw="leadVal">—</b> wins' worth across <span data-draw="leadGames">—</span> games.</p>
+  <p class="a-lede" id="lede">Plus-minus in win odds, so clutch moments count more than garbage time. Leader: <b data-draw="leadName">—</b>, <b data-draw="leadVal">—</b> wins added in <span data-draw="leadGames">—</span> games.</p>
 
-  <section class="a-card" id="tension-card">
-    <h2>Every game, from tip to final</h2>
+  <section class="a-card" id="tension-card" data-chapter="Every game">
+    <h2>Every game, tip to final</h2>
     <p class="a-sub">Each strip is one game. Scarlet means Nebraska was likely to win at that moment, blue means the opponent was, and white is a toss-up. Tap a game to open it below.</p>
     <div class="a-ribbons" data-draw="ribbons" role="group" aria-label="Games"></div>
   </section>
 
-  <section class="a-card" id="game-card">
+  <section class="a-card" id="game-card" data-chapter="Game chart">
     <h2 data-draw="gameTitle">—</h2>
     <div class="a-bar">
       <label class="a-ctl" for="wp-game">Game <select class="dash-select" id="wp-game" data-draw="gamePick" aria-label="Game"></select></label>
@@ -24,13 +24,13 @@
     </div>
   </section>
 
-  <section class="a-card" id="swings-card">
+  <section class="a-card" id="swings-card" data-chapter="Biggest swings">
     <h2>Biggest swings in this game</h2>
     <ol class="a-swings" data-draw="swings"></ol>
   </section>
 
-  <section class="a-card" id="leaders-card">
-    <h2>Win probability added on the floor, this season</h2>
+  <section class="a-card" id="leaders-card" data-chapter="Leaderboard">
+    <h2>Wins added on the floor</h2>
     <div class="a-bar">
       <div class="a-seg" role="group" aria-label="Show">
         <button type="button" data-per40="0">Total</button>

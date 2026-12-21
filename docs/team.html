@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team · Nebrasketball Analytics</title>
+<meta name="description" content="Nebraska's résumé, quality of wins, projected record, NCAA tournament odds and seed line, and upcoming matchups.">
+<meta property="og:title" content="Team · Nebrasketball Analytics">
+<meta property="og:description" content="Nebraska's résumé, quality of wins, projected record, NCAA tournament odds and seed line, and upcoming matchups.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=d5cffdefce">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>window.SITE = {"data": {"team": "data/team.json"}, "params": {"game": ""}};</script>
+<script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
+<script src="assets/charts.js?v=5745f9278c"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-brand" href="index.html" aria-label="Nebrasketball Analytics, home">
+      <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
+      <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
+    </a>
+    <span class="site-stamp" data-updated="data/meta.json"></span>
+  </div>
+</header>
+<main class="site-main" id="dash-root">
+<div class="a-wrap">
+  <h1 class="a-title" id="title">Team</h1>
+  <section class="t-board" id="board" data-chapter="Scoreboard" aria-label="Season at a glance">
+    <div class="t-cell"><span class="t-num" data-draw="tRecord">—</span><span class="t-lab">Record</span></div>
+    <div class="t-cell"><span class="t-num" data-draw="tConf">—</span><span class="t-lab">Big Ten</span></div>
+    <div class="t-cell"><span class="t-num" data-draw="tRank">—</span><span class="t-lab" data-draw="tRankLab">Rating rank</span></div>
+    <div class="t-cell"><span class="t-num" data-draw="tRating">—</span><span class="t-lab">Points better than average</span></div>
+  </section>
+
+  <section class="a-card" id="resume-card" data-chapter="Quality of wins">
+    <h2>Quality of wins</h2>
+    <p class="a-sub">Each ball is a game: further left is a better opponent, higher is a bigger margin. Quadrants use the NCAA's cutoffs, which depend on where the game was played, applied to our rating's ranks.</p>
+    <div class="t-quads" data-draw="quads"></div>
+    <div class="a-chart" data-draw="resume" style="min-height: 340px"></div>
+  </section>
+
+  <section class="a-card" id="record-card" data-chapter="Projected record">
+    <h2>Projected record</h2>
+    <p class="a-sub" data-sub>Final regular-season records across simulations of every remaining game.</p>
+    <div class="a-bar"><div class="a-seg" role="group" aria-label="Record type"><button type="button" data-rec="all">Overall</button><button type="button" data-rec="conf">Big Ten</button></div><span class="t-note" data-draw="recNote"></span></div>
+    <div class="a-chart" data-draw="recDist" style="min-height: 240px"></div>
+  </section>
+
+  <section class="a-card" id="bracket-card" data-chapter="Bracket outlook">
+    <h2>Bracket outlook</h2>
+    <p class="a-sub">From each simulated season's final rating rank: roughly the top 46 teams are at-large calibre, seeded four to a line. A fan model, not the committee.</p>
+    <div class="t-gauges" data-draw="gauges"></div>
+    <div class="t-seeds" data-draw="seeds" role="list" aria-label="Chance of each seed line"></div>
+  </section>
+
+  <section class="a-card" id="race-card" data-chapter="Big Ten race">
+    <h2>Big Ten race</h2>
+    <div class="t-race" data-draw="race"></div>
+  </section>
+
+  <section class="a-card" id="schedule-card" data-chapter="Schedule">
+    <h2>Next up</h2>
+    <p class="a-sub">Ring fill is Nebraska's chance to win. Tap a game for the matchup.</p>
+    <div class="t-sched" data-draw="sched" role="list"></div>
+  </section>
+
+  <section class="a-card" id="matchup-card" data-chapter="Matchup">
+    <h2 data-draw="muTitle">Matchup</h2>
+    <div class="t-mu-head" data-draw="muHead"></div>
+    <div class="t-tape" data-draw="tape"></div>
+  </section>
+</div>
+
+<script>
+  window.T = () => { const d = dash.data('team'); return d.status === 'ok' && d.meta ? d.meta : null; };
+  window.tDay = d3.timeFormat('%b %-d');
+  window.tRec = (r) => (r ? `${r[0]}–${r[1]}` : '—');
+  window.tQuadColor = ['#d00000', '#ef7d5a', '#aab2bc', '#d9dde2'];
+  window.tReduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.tPick = () => {
+    const t = window.T(); if (!t) return null;
+    const p = dash.params(); const list = t.upcoming || [];
+    return list.find((u) => u.date === p.game) || list[0] || null;
+  };
+  // Counts a number up once, the first time it's drawn.
+  window.tCount = (el, to, fmt) => {
+    if (el.dataset.done || window.tReduce()) { el.textContent = fmt(to); el.dataset.done = '1'; return; }
+    el.dataset.done = '1';
+    d3.select(el).transition().duration(900).ease(d3.easeCubicOut).tween('text', () => { const i = d3.interpolateNumber(0, to); return (k) => { el.textContent = fmt(i(k)); }; });
+  };
+  // A small basketball: a circle with seams.
+  window.tBall = (g, r, fill) => {
+    g.append('circle').attr('r', r).attr('fill', fill);
+    g.append('path').attr('d', `M0 ${-r}V${r}M${-r} 0H${r}M${-r * 0.62} ${-r * 0.78}c${r * 0.5} ${r * 0.5} ${r * 0.5} ${r * 1.06} 0 ${r * 1.56}M${r * 0.62} ${-r * 0.78}c${-r * 0.5} ${r * 0.5} ${-r * 0.5} ${r * 1.06} 0 ${r * 1.56}`)
+      .attr('fill', 'none').attr('stroke', 'rgba(255,255,255,.7)').attr('stroke-width', Math.max(0.8, r / 9));
+  };
+</script>
+
+<script>
+  dash.draw('tRecord', (el) => { const t = window.T(); if (!t) return; el.textContent = window.tRec(t.nebraska.record); });
+  dash.draw('tConf', (el) => { const t = window.T(); if (!t) return; el.textContent = window.tRec(t.nebraska.confRecord); });
+  dash.draw('tRank', (el) => { const t = window.T(); if (!t) return; window.tCount(el, t.nebraska.rank, (v) => '#' + Math.round(v)); });
+  dash.draw('tRankLab', (el) => { const t = window.T(); el.textContent = t ? `Rating rank of ${t.nebraska.of}` : 'Rating rank'; });
+  dash.draw('tRating', (el) => { const t = window.T(); if (!t) return; window.tCount(el, t.nebraska.rating, (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1)); });
+
+  dash.draw('quads', (el) => {
+    const t = window.T(); if (!t) return;
+    el.replaceChildren(...[1, 2, 3, 4].map((q) => {
+      const r = t.nebraska.quadRecord[q] || [0, 0];
+      const d = document.createElement('div'); d.className = 't-quad';
+      const sw = document.createElement('i'); sw.style.background = window.tQuadColor[q - 1];
+      const a = document.createElement('b'); a.textContent = `Q${q}`;
+      const b = document.createElement('span'); b.textContent = window.tRec(r);
+      d.append(sw, a, b); return d;
+    }));
+  });
+
+  dash.draw('resume', {
+    mount(el) { const svg = d3.select(el).append('svg').attr('role', 'img'); const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none'); return { svg, tip, first: true }; },
+    update(el, s) {
+      const t = window.T(); if (!t) return;
+      const games = t.resume;
+      const W = Math.max(300, el.clientWidth), H = W < 520 ? 300 : 360;
+      const m = { t: 20, r: 18, b: 38, l: 44 };
+      const x = d3.scaleSqrt().domain([1, t.nebraska.of]).range([m.l, W - m.r]);
+      const ext = d3.extent(games, (g) => g.margin);
+      const y = d3.scaleLinear().domain([Math.min(-12, ext[0] - 4), Math.max(30, ext[1] + 4)]).range([H - m.b, m.t]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('aria-label', `Each Nebraska game by opponent rank and margin`);
+      svg.selectAll('*').remove();
+      svg.append('g').attr('class', 'a-grid').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)).tickFormat('')).call((a) => a.select('.domain').remove());
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues([1, 10, 25, 50, 100, 200, 300]).tickFormat((v) => '#' + v));
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickFormat((v) => (v > 0 ? '+' : '') + v)).call((a) => a.select('.domain').remove());
+      svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', '#000').attr('stroke-opacity', 0.6);
+      svg.append('text').attr('x', W - m.r).attr('y', H - 4).attr('text-anchor', 'end').style('font-size', '12px').style('fill', '#6a717c').text('Opponent rank (better to the left)');
+      svg.append('text').attr('x', m.l).attr('y', 12).style('font-size', '12px').style('fill', '#6a717c').text('Margin');
+      const r = W < 520 ? 8 : 10;
+      const reduce = window.tReduce();
+      games.forEach((g, i) => {
+        const gx = x(Math.max(1, g.oppRank || t.nebraska.of)), gy = y(g.margin);
+        const node = svg.append('g').attr('transform', `translate(${gx},${s.first && !reduce ? m.t - 30 : gy})`).style('cursor', 'default');
+        node.append('circle').attr('r', r + 3).attr('fill', 'none').attr('stroke', window.tQuadColor[g.quad - 1]).attr('stroke-width', 2.5);
+        window.tBall(node, r, g.won ? '#e2591c' : '#4f6d8f');
+        if (s.first && !reduce) node.transition().delay(120 + i * 70).duration(900).ease(d3.easeBounceOut).attr('transform', `translate(${gx},${gy})`);
+        node.on('pointermove', (ev) => {
+          const [px, py] = d3.pointer(ev, el);
+          s.tip.style('display', null).selectAll('*').remove();
+          s.tip.append('div').append('b').text(`${g.won ? 'W' : 'L'} ${g.us}–${g.them} ${g.site === 'Away' ? 'at' : 'vs'} ${g.opp}`);
+          s.tip.append('div').text(`${window.tDay(new Date(g.date))}, ${g.site.toLowerCase()}. Opponent #${g.oppRank ?? '—'}, Quadrant ${g.quad}`);
+          s.tip.append('div').attr('class', 'm').text(`Expected ${g.expected >= 0 ? '+' : ''}${g.expected}, actual ${g.margin >= 0 ? '+' : ''}${g.margin}`);
+          const tw = s.tip.node().offsetWidth; let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+          s.tip.style('left', lx + 'px').style('top', Math.max(0, py - 70) + 'px');
+        }).on('pointerleave', () => s.tip.style('display', 'none'));
+      });
+      s.first = false;
+    },
+  });
+
+  dash.draw('recNote', (el) => {
+    const t = window.T(); if (!t) return;
+    const conf = dash.params().rec === 'conf';
+    const dist = conf ? t.projection.confWinsDist : t.projection.winsDist;
+    const games = (conf ? t.nebraska.confRecord : t.nebraska.record).reduce((a, b) => a + b, 0) + (conf ? t.projection.confGames : t.projection.games);
+    const ks = Object.keys(dist).map(Number).sort((a, b) => a - b);
+    let acc = 0, med = ks[0]; for (const k of ks) { acc += dist[k]; if (acc >= 0.5) { med = k; break; } }
+    el.textContent = `Most likely: ${med}–${games - med}`;
+  });
+  dash.draw('recDist', {
+    mount(el) { const svg = d3.select(el).append('svg').attr('role', 'img'); const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none'); return { svg, tip, key: null }; },
+    update(el, s) {
+      const t = window.T(); if (!t) return;
+      const conf = dash.params().rec === 'conf';
+      document.querySelectorAll('.a-seg button[data-rec]').forEach((b) => b.setAttribute('aria-pressed', String((b.getAttribute('data-rec') === 'conf') === conf)));
+      const dist = conf ? t.projection.confWinsDist : t.projection.winsDist;
+      const total = (conf ? t.nebraska.confRecord : t.nebraska.record).reduce((a, b) => a + b, 0) + (conf ? t.projection.confGames : t.projection.games);
+      const ks = Object.keys(dist).map(Number);
+      const lo = Math.min(...ks), hi = Math.max(...ks);
+      const data = d3.range(lo, hi + 1).map((k) => ({ k, p: dist[k] || 0 }));
+      const W = Math.max(300, el.clientWidth), H = 240, m = { t: 22, r: 10, b: 34, l: 10 };
+      const x = d3.scaleBand().domain(data.map((d) => d.k)).range([m.l, W - m.r]).padding(0.18);
+      const y = d3.scaleLinear().domain([0, d3.max(data, (d) => d.p) * 1.12]).range([H - m.b, m.t]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('aria-label', `Chance of each final ${conf ? 'Big Ten' : 'overall'} win total`);
+      const key = `${conf}|${W}`; const fresh = s.key !== key; s.key = key;
+      svg.selectAll('*').remove();
+      const best = data.reduce((a, b) => (b.p > a.p ? b : a), data[0]);
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues(data.filter((d, i) => i % Math.max(1, Math.ceil(data.length / Math.floor(W / 64))) === 0).map((d) => d.k)).tickFormat((k) => `${k}–${total - k}`).tickSize(0)).call((a) => a.select('.domain').attr('stroke', '#000'));
+      const bars = svg.append('g').selectAll('rect').data(data).join('rect')
+        .attr('x', (d) => x(d.k)).attr('width', x.bandwidth()).attr('rx', Math.min(4, x.bandwidth() / 3))
+        .attr('fill', (d) => (d.k === best.k ? '#d00000' : '#e8b4ac')).attr('y', H - m.b).attr('height', 0);
+      (fresh && !window.tReduce() ? bars.transition().delay((d, i) => i * 28).duration(600).ease(d3.easeCubicOut) : bars)
+        .attr('y', (d) => y(d.p)).attr('height', (d) => H - m.b - y(d.p));
+      svg.append('text').attr('x', x(best.k) + x.bandwidth() / 2).attr('y', y(best.p) - 7).attr('text-anchor', 'middle').style('font-size', '12px').style('font-weight', 650)
+        .style('font-variant-numeric', 'tabular-nums').text(`${Math.round(best.p * 100)}%`);
+      svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d) => x(d.k)).attr('width', x.bandwidth()).attr('y', m.t).attr('height', H - m.b - m.t).attr('fill', 'transparent')
+        .on('pointermove', (ev, d) => {
+          const [px, py] = d3.pointer(ev, el);
+          s.tip.style('display', null).selectAll('*').remove();
+          s.tip.append('div').append('b').text(`${d.k}–${total - d.k}`);
+          s.tip.append('div').text(`${(d.p * 100).toFixed(1)}% of simulations`);
+          const tw = s.tip.node().offsetWidth; let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+          s.tip.style('left', lx + 'px').style('top', Math.max(0, py - 56) + 'px');
+        }).on('pointerleave', () => s.tip.style('display', 'none'));
+    },
+  });
+  document.querySelectorAll('.a-seg button[data-rec]').forEach((b) => b.addEventListener('click', () => dash.setParams({ rec: b.getAttribute('data-rec') })));
+
+  dash.draw('gauges', (el) => {
+    const t = window.T(); if (!t) return;
+    const sd = t.projection.seedDist;
+    const top4 = [1, 2, 3, 4].reduce((a, k) => a + (sd[k] || 0), 0);
+    const items = [['NCAA bid', t.projection.bidProb], ['Top-4 seed', top4], ['Big Ten title', t.projection.titleProb]];
+    if (el.dataset.built) return;
+    el.dataset.built = '1';
+    items.forEach(([label, p]) => {
+      const d = document.createElement('div'); d.className = 't-gauge';
+      d.setAttribute('role', 'img'); d.setAttribute('aria-label', `${label}: ${Math.round(p * 100)}%`);
+      const svg = d3.select(d).append('svg').attr('viewBox', '0 0 120 120');
+      const C = 2 * Math.PI * 50;
+      svg.append('circle').attr('cx', 60).attr('cy', 60).attr('r', 50).attr('fill', 'none').attr('stroke', '#eef0f3').attr('stroke-width', 9);
+      const arc = svg.append('circle').attr('cx', 60).attr('cy', 60).attr('r', 50).attr('fill', 'none').attr('stroke', '#d00000').attr('stroke-width', 9)
+        .attr('stroke-linecap', 'round').attr('transform', 'rotate(-90 60 60)').attr('stroke-dasharray', C).attr('stroke-dashoffset', C);
+      // the rim and net, quietly
+      svg.append('path').attr('d', 'M44 58h32M46 58l4 16h20l4-16M52 58l2 16M60 58v16M68 58l-2 16').attr('fill', 'none').attr('stroke', '#e3e6ea').attr('stroke-width', 1.4);
+      const num = svg.append('text').attr('x', 60).attr('y', 54).attr('text-anchor', 'middle').attr('class', 't-gauge-num').text('0%');
+      const lab = document.createElement('span'); lab.textContent = label;
+      d.appendChild(lab); el.appendChild(d);
+      const go = () => {
+        if (window.tReduce()) { arc.attr('stroke-dashoffset', C * (1 - p)); num.text(`${Math.round(p * 100)}%`); return; }
+        arc.transition().duration(1200).ease(d3.easeCubicOut).attr('stroke-dashoffset', C * (1 - p));
+        num.transition().duration(1200).ease(d3.easeCubicOut).tween('text', function () { const i = d3.interpolateNumber(0, p * 100); return (k) => this.textContent = `${Math.round(i(k))}%`; });
+      };
+      if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.4 }); io.observe(d); } else go();
+    });
+  });
+
+  dash.draw('seeds', (el) => {
+    const t = window.T(); if (!t) return;
+    const sd = t.projection.seedDist;
+    const lines = d3.range(1, 12).map((k) => [String(k), sd[k] || 0]).concat([['out', sd.out || 0]]);
+    const best = lines.reduce((a, b) => (b[1] > a[1] ? b : a));
+    el.replaceChildren(...lines.map(([k, p], i) => {
+      const row = document.createElement('div'); row.className = 't-seed' + (k === best[0] ? ' best' : ''); row.setAttribute('role', 'listitem');
+      const lab = document.createElement('b'); lab.textContent = k === 'out' ? 'Out' : `${k}`;
+      const bar = document.createElement('span'); bar.className = 't-seed-bar';
+      const fill = document.createElement('i'); fill.style.setProperty('--w', `${Math.max(p > 0 ? 2 : 0, p * 100 / Math.max(best[1], 0.0001) * 0.92)}%`); fill.style.transitionDelay = `${i * 40}ms`;
+      bar.appendChild(fill);
+      const v = document.createElement('span'); v.className = 't-seed-p'; v.textContent = p >= 0.005 ? `${Math.round(p * 100)}%` : p > 0 ? '<1%' : '—';
+      row.append(lab, bar, v);
+      row.setAttribute('aria-label', `${k === 'out' ? 'Miss the tournament' : k + ' seed'}: ${v.textContent}`);
+      return row;
+    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  });
+
+  dash.draw('race', (el) => {
+    const t = window.T(); if (!t) return;
+    const rows = t.bigTen.slice(0, 10);
+    const max = d3.max(rows, (r) => r.projConfWins) || 1;
+    const head = document.createElement('div'); head.className = 't-race-row head';
+    ['', 'Team', 'Now', 'Projected Big Ten wins', 'Title'].forEach((h) => { const s = document.createElement('span'); s.textContent = h; head.appendChild(s); });
+    el.replaceChildren(head, ...rows.map((r, i) => {
+      const row = document.createElement('div'); row.className = 't-race-row' + (r.id === '158' ? ' us' : '');
+      const n = document.createElement('span'); n.className = 't-race-n'; n.textContent = String(i + 1);
+      const name = document.createElement('span'); name.className = 't-race-team';
+      const dot = document.createElement('i'); dot.style.background = r.color; name.append(dot, document.createTextNode(r.team));
+      const now = document.createElement('span'); now.className = 't-race-now'; now.textContent = window.tRec(r.confRecord);
+      const bar = document.createElement('span'); bar.className = 't-race-bar';
+      const f = document.createElement('i'); f.style.setProperty('--w', `${(r.projConfWins / max) * 100}%`); f.style.transitionDelay = `${i * 50}ms`;
+      const v = document.createElement('em'); v.textContent = r.projConfWins.toFixed(1);
+      bar.append(f, v);
+      const ti = document.createElement('span'); ti.className = 't-race-title'; ti.textContent = r.titleProb >= 0.005 ? `${Math.round(r.titleProb * 100)}%` : '<1%';
+      row.append(n, name, now, bar, ti); return row;
+    }));
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); el.classList.add('in'); } }, { threshold: 0.2 });
+    io.observe(el);
+  });
+
+  dash.draw('sched', (el) => {
+    const t = window.T(); if (!t) return;
+    const sel = window.tPick();
+    const list = t.upcoming.slice(0, 12);
+    if (!list.length) { el.textContent = 'No games left on the schedule.'; return; }
+    el.replaceChildren(...list.map((u, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 't-game'; b.setAttribute('role', 'listitem');
+      b.setAttribute('aria-pressed', String(sel && sel.date === u.date));
+      b.setAttribute('aria-label', `${window.tDay(new Date(u.date))}, ${u.site === 'Away' ? 'at' : 'vs'} ${u.opp}: ${Math.round(u.winProb * 100)}% to win`);
+      const svg = d3.select(b).append('svg').attr('viewBox', '0 0 64 64').attr('aria-hidden', 'true');
+      const C = 2 * Math.PI * 27;
+      svg.append('circle').attr('cx', 32).attr('cy', 32).attr('r', 27).attr('fill', 'none').attr('stroke', '#eef0f3').attr('stroke-width', 6);
+      svg.append('circle').attr('cx', 32).attr('cy', 32).attr('r', 27).attr('fill', 'none').attr('stroke', u.winProb >= 0.5 ? '#d00000' : '#4f6d8f')
+        .attr('stroke-width', 6).attr('stroke-linecap', 'round').attr('transform', 'rotate(-90 32 32)')
+        .attr('stroke-dasharray', `${C * u.winProb} ${C}`);
+      svg.append('text').attr('x', 32).attr('y', 37).attr('text-anchor', 'middle').attr('class', 't-game-p').text(`${Math.round(u.winProb * 100)}`);
+      const lab = document.createElement('span'); lab.className = 't-game-opp';
+      lab.textContent = `${u.site === 'Away' ? '@ ' : u.site === 'Neutral' ? 'N ' : ''}${u.opp}`;
+      const d = document.createElement('span'); d.className = 't-game-date'; d.textContent = window.tDay(new Date(u.date));
+      b.append(lab, d);
+      b.addEventListener('click', () => { dash.setParams({ game: u.date }); });
+      return b;
+    }));
+  });
+
+  dash.draw('muTitle', (el) => {
+    const u = window.tPick();
+    el.textContent = u ? `${u.site === 'Away' ? 'At' : 'Vs.'} ${u.opp}, ${window.tDay(new Date(u.date))}` : 'Matchup';
+  });
+  dash.draw('muHead', (el) => {
+    const u = window.tPick(); const t = window.T();
+    if (!u || !t) { el.replaceChildren(); return; }
+    const cells = [
+      [`${Math.round(u.winProb * 100)}%`, 'Nebraska wins'],
+      [`${u.margin >= 0 ? '+' : '−'}${Math.abs(u.margin).toFixed(1)}`, 'Projected Nebraska margin'],
+      [`#${u.oppRank ?? '—'}`, `${u.opp} rank`],
+      [window.tRec(u.oppRecord), `${u.opp} record`],
+    ];
+    el.replaceChildren(...cells.map(([v, l]) => { const d = document.createElement('div'); d.className = 't-cell'; const a = document.createElement('span'); a.className = 't-num small'; a.textContent = v; const b = document.createElement('span'); b.className = 't-lab'; b.textContent = l; d.append(a, b); return d; }));
+  });
+  dash.draw('tape', (el) => {
+    const u = window.tPick(); const t = window.T();
+    if (!u || !t) { el.replaceChildren(); return; }
+    const mu = (t.matchups || []).find((m) => m.date === u.date);
+    const neb = t.nebraska.fourFactors;
+    if (!mu || !mu.factors.o || !neb.o) { const p = document.createElement('p'); p.className = 'a-msg'; p.textContent = 'Four-factor matchups cover the next four games.'; el.replaceChildren(p); return; }
+    const opp = mu.factors;
+    // For each factor, which way is good for the offense.
+    const F = [['eFG', 'Shooting (eFG%)', 1], ['TOV', 'Turnovers', -1], ['ORB', 'Offensive rebounds', 1], ['FTR', 'Free throws', 1]];
+    const block = (title, off, def, offName, defName) => {
+      const wrap = document.createElement('div'); wrap.className = 't-tape-block';
+      const h = document.createElement('h3'); h.textContent = title; wrap.appendChild(h);
+      F.forEach(([k, label, dir]) => {
+        const a = off[k], b = def[k];
+        if (a == null || b == null) return;
+        const edgeOff = dir * (a - b) > 0;
+        const row = document.createElement('div'); row.className = 't-tape-row';
+        const max = Math.max(a, b) * 1.15;
+        const mk = (v, side, win) => { const s = document.createElement('span'); s.className = `t-tape-side ${side}${win ? ' win' : ''}`; const bar = document.createElement('i'); bar.style.setProperty('--w', `${(v / max) * 100}%`); const n = document.createElement('em'); n.textContent = (v * 100).toFixed(1); s.append(bar, n); return s; };
+        const lab = document.createElement('span'); lab.className = 't-tape-lab'; lab.textContent = label;
+        row.append(mk(a, 'l', edgeOff), lab, mk(b, 'r', !edgeOff));
+        wrap.appendChild(row);
+      });
+      const leg = document.createElement('div'); leg.className = 't-tape-leg';
+      const l1 = document.createElement('span'); l1.textContent = offName; const l2 = document.createElement('span'); l2.textContent = defName;
+      leg.append(l1, l2); wrap.insertBefore(leg, wrap.children[1]);
+      return wrap;
+    };
+    el.replaceChildren(
+      block('When Nebraska has the ball', neb.o, opp.d, 'Nebraska offense', `${u.opp} defense allows`),
+      block(`When ${u.opp} has the ball`, opp.o, neb.d, `${u.opp} offense`, 'Nebraska defense allows'),
+    );
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('in')));
+  });
+</script>
+</main>
+<nav class="dock" aria-label="Sections and charts">
+  <div class="dock-chapters" hidden>
+    <button type="button" class="dock-step" data-step="-1" aria-label="Previous chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+    <button type="button" class="dock-now" aria-label="Charts on this page"><span class="dock-now-name">—</span><span class="dock-dots" aria-hidden="true"></span></button>
+    <button type="button" class="dock-step" data-step="1" aria-label="Next chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="dock-sections">
+    <a class="dock-link" href="index.html" data-section="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    <a class="dock-link" href="team.html" data-section="team" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.6M17 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span>Team</span></a>
+    <a class="dock-link" href="onoff.html" data-section="lineups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/></svg><span>Lineups</span></a>
+    <a class="dock-link" href="shots.html" data-section="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0"/><circle cx="12" cy="17.6" r="1.1"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="16.5" cy="7.5" r="1.2"/><circle cx="12" cy="11" r="1.2"/></svg><span>Shots</span></a>
+    <a class="dock-link" href="quality.html" data-section="quality"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/></svg><span>Quality</span></a>
+    <a class="dock-link" href="winprob.html" data-section="win"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/></svg><span>Win %</span></a>
+    <a class="dock-link" href="about.html" data-section="method"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span>Method</span></a>
+    <span class="dock-ball" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="dock-clock" cx="20" cy="20" r="18.5"/><circle class="dock-clock-fill" cx="20" cy="20" r="18.5"/><g class="dock-ball-body"><circle cx="20" cy="20" r="11" fill="#e2591c"/><path d="M20 9v22M9 20h22M12.4 12.4c4.4 4.4 4.4 10.8 0 15.2M27.6 12.4c-4.4 4.4-4.4 10.8 0 15.2" fill="none" stroke="#3a1606" stroke-width="1.1"/></g></svg></span>
+  </div>
+</nav>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>Data: ESPN play-by-play and scoreboards</span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
+  </div>
+</footer>
+</body>
+</html>

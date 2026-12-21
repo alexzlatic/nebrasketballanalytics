@@ -1,9 +1,9 @@
 <div class="a-wrap">
   <h1 class="a-title" id="title">Good looks, or good shooting?</h1>
-  <p class="a-lede" id="lede">Every shot gets an expected value: what an average shooter in Nebraska's games scores from that spot. Nebraska's shots have been worth <b data-draw="nebX">—</b> expected points, and the Huskers have scored <b data-draw="nebA">—</b>. Opponents have had looks worth <b data-draw="oppX">—</b> and scored <b data-draw="oppA">—</b>. <span data-draw="ledeTake"></span></p>
+  <p class="a-lede" id="lede">Expected <b data-draw="nebX">—</b>, actual <b data-draw="nebA">—</b> points per shot. Opponents: <b data-draw="oppX">—</b> expected, <b data-draw="oppA">—</b> actual. <span data-draw="ledeTake"></span></p>
 
-  <section class="a-card" id="map-card">
-    <h2>What a shot is worth, by spot on the floor</h2>
+  <section class="a-card" id="map-card" data-chapter="Value map">
+    <h2>What a shot is worth</h2>
     <p class="a-sub">Shading is expected points per shot from the model: deep scarlet is the best value on the floor, pale grey the worst. Pick a player to drop his shots on top. Hover or tap anywhere for the value at that spot.</p>
     <div class="a-bar">
       <label class="a-ctl" for="q-player">Shots <select class="dash-select" id="q-player" data-draw="playerPick" aria-label="Whose shots to show"></select></label>
@@ -13,20 +13,20 @@
     <p class="a-sub" data-draw="mapNote" style="text-align: center; margin: 0 auto"></p>
   </section>
 
-  <section class="a-card" id="quad-card">
+  <section class="a-card" id="quad-card" data-chapter="Selection vs. making">
     <h2>Shot selection vs. shot making</h2>
     <p class="a-sub">Left to right is how good a player's looks are on average. Bottom to top is how much better (or worse) he shoots than an average shooter taking those same shots. Circle size is attempts. Players with fewer than <span data-draw="minFga">—</span> shots are left out.</p>
     <div class="a-chart" data-draw="quad" style="min-height: 420px"></div>
   </section>
 
-  <section class="a-card" id="diet-card">
+  <section class="a-card" id="diet-card" data-chapter="Shot diet">
     <h2>Shot diet</h2>
-    <p class="a-sub">Where each player's attempts come from, from the best-value shots on the left to the worst on the right. Sorted by the share that are prime looks: at the rim or from the corners.</p>
+    <p class="a-sub">Best-value shots on the left. Sorted by share of prime looks: rim and corner 3s.</p>
     <div class="a-legend" data-draw="dietKey"></div>
     <div class="a-chart" data-draw="diet" style="min-height: 320px"></div>
   </section>
 
-  <section class="a-card" id="table-card">
+  <section class="a-card" id="table-card" data-chapter="Player table">
     <h2>By player</h2>
     <div class="a-table-wrap">
       <table class="a-table">
@@ -92,7 +92,7 @@
     if (!n || !o) { el.textContent = ''; return; }
     const qGap = n.xp - o.xp, mGap = (n.ap - n.xp) - (o.ap - o.xp);
     el.textContent = Math.abs(qGap) < Math.abs(mGap) / 3
-      ? "The two sides get nearly the same quality of looks, so Nebraska's edge comes from making them."
+      ? "Same quality of looks; Nebraska's edge is making them."
       : qGap > 0 ? 'Nebraska gets better looks than it gives up, and that accounts for much of its edge.'
                  : 'Opponents get better looks than Nebraska does, and Nebraska wins by out-shooting them anyway.';
   });

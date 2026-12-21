@@ -9,10 +9,11 @@
 <meta property="og:description" content="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=e482c7cb8e">
+<link rel="stylesheet" href="assets/site.css?v=d5cffdefce">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"shots": "data/shots.json"}, "params": {"side": "Nebraska", "shooter": "", "assister": "", "games": [], "gamesSet": false, "onc": [], "offc": []}};</script>
-<script src="assets/charts.js?v=009ca25ca3"></script>
+<script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
+<script src="assets/charts.js?v=5745f9278c"></script>
 </head>
 <body>
 <header class="site-header">
@@ -21,7 +22,7 @@
       <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
       <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
     </a>
-    <nav class="site-nav" aria-label="Main"><a href="onoff.html">Ratings</a><a href="shots.html" aria-current="page">Shots</a><a href="quality.html">Shot quality</a><a href="winprob.html">Win probability</a><a href="about.html">Method</a><span class="site-nav-bar" aria-hidden="true"></span></nav>
+    <span class="site-stamp" data-updated="data/meta.json"></span>
   </div>
 </header>
 <main class="site-main" id="dash-root">
@@ -95,7 +96,7 @@
 </style>
 
 <div class="sp-wrap">
-  <h1 class="sp-title" id="title">Nebraska 2026–27 shot profile: where the shots come from, by who's on the floor</h1>
+  <h1 class="sp-title" id="title">Shots</h1>
   <p class="sp-lede" id="assist-takeaway" hidden><span data-draw="astName">—</span> set up <b data-draw="astN">—</b> baskets in this view, worth <b data-draw="astPts">—</b> points: <span data-draw="astRim">—</span>% at the rim and <span data-draw="astThree">—</span>% threes.</p>
   <p class="sp-lede" id="takeaway">Shots in this view: <b data-draw="selFga" class="dash-skeleton">—</b>, worth <b data-draw="selPps" class="dash-skeleton">—</b> points per shot, with <span data-draw="selRim" class="dash-skeleton">—</span>% at the rim and <span data-draw="selThree" class="dash-skeleton">—</span>% from three.<span id="rest-sentence"> Everything else in the same games: <span data-draw="restPps">—</span> points per shot, <span data-draw="restRim">—</span>% at the rim and <span data-draw="restThree">—</span>% from three.</span></p>
 
@@ -138,7 +139,7 @@
     </div>
   </section>
 
-  <section class="sp-card" id="map-card" data-embeddable>
+  <section class="sp-card" id="map-card" data-embeddable data-chapter="Shot map">
     <h2 id="map-heading">Shot map</h2>
     <div class="sp-bar">
       <label class="sp-ctl" for="sp-mode">Show
@@ -164,13 +165,13 @@
     <p class="sp-sub">Zones: rim under 4 ft; short 2 from 4–14 ft; long 2 from 14 ft to the arc; corner 3s from the straight part of the line. Left and right follow ESPN's shot coordinates. Zones with fewer than 8 shots are labeled but not shaded.</p>
   </section>
 
-  <section class="sp-card" id="network-card" data-embeddable>
+  <section class="sp-card" id="network-card" data-embeddable data-chapter="Assist network">
     <h2 id="network-heading">Assist network: who sets up whom</h2>
     <p class="sp-sub">Each ribbon runs from the passer to the scorer, and its width is the number of assisted baskets. It covers Nebraska's assisted baskets in the games and on/off-floor picks above. Tap a player's arc to filter the map to his assists. Tap it again to clear.</p>
     <div class="sp-network dash-skeleton" id="network" data-draw="network" data-source="assistnet"></div>
   </section>
 
-  <section class="sp-card" id="duos-card" data-embeddable>
+  <section class="sp-card" id="duos-card" data-embeddable data-chapter="Top duos">
     <h2 id="duos-heading">Top passer-to-scorer connections</h2>
     <div class="sp-tablewrap">
       <table class="sp-table" id="duos" data-source="assistnet" data-row-key="Passer,Scorer">
@@ -189,7 +190,7 @@
     </div>
   </section>
 
-  <div class="sp-grid">
+  <div class="sp-grid" data-chapter="Mix and efficiency">
     <section class="sp-card" id="mix-card" data-embeddable>
       <h2 id="mix-heading">Shot mix: share of shots from each zone</h2>
       <div class="sp-legend">
@@ -208,7 +209,7 @@
     </section>
   </div>
 
-  <section class="sp-card" id="table-card" data-embeddable>
+  <section class="sp-card" id="table-card" data-embeddable data-chapter="Zone table">
     <h2 id="table-heading">By zone</h2>
     <p class="sp-sub">Tap a column to sort. "Rest" is every other shot by the same team in the same games. Green and red mark a points-per-shot gap of 0.10 or more on at least 15 shots.</p>
     <div class="sp-tablewrap">
@@ -858,9 +859,26 @@
   });
 </script>
 </main>
+<nav class="dock" aria-label="Sections and charts">
+  <div class="dock-chapters" hidden>
+    <button type="button" class="dock-step" data-step="-1" aria-label="Previous chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+    <button type="button" class="dock-now" aria-label="Charts on this page"><span class="dock-now-name">—</span><span class="dock-dots" aria-hidden="true"></span></button>
+    <button type="button" class="dock-step" data-step="1" aria-label="Next chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="dock-sections">
+    <a class="dock-link" href="index.html" data-section="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    <a class="dock-link" href="team.html" data-section="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.6M17 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span>Team</span></a>
+    <a class="dock-link" href="onoff.html" data-section="lineups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/></svg><span>Lineups</span></a>
+    <a class="dock-link" href="shots.html" data-section="shots" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0"/><circle cx="12" cy="17.6" r="1.1"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="16.5" cy="7.5" r="1.2"/><circle cx="12" cy="11" r="1.2"/></svg><span>Shots</span></a>
+    <a class="dock-link" href="quality.html" data-section="quality"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/></svg><span>Quality</span></a>
+    <a class="dock-link" href="winprob.html" data-section="win"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/></svg><span>Win %</span></a>
+    <a class="dock-link" href="about.html" data-section="method"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span>Method</span></a>
+    <span class="dock-ball" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="dock-clock" cx="20" cy="20" r="18.5"/><circle class="dock-clock-fill" cx="20" cy="20" r="18.5"/><g class="dock-ball-body"><circle cx="20" cy="20" r="11" fill="#e2591c"/><path d="M20 9v22M9 20h22M12.4 12.4c4.4 4.4 4.4 10.8 0 15.2M27.6 12.4c-4.4 4.4-4.4 10.8 0 15.2" fill="none" stroke="#3a1606" stroke-width="1.1"/></g></svg></span>
+  </div>
+</nav>
 <footer class="site-footer">
   <div class="site-footer-inner">
-    <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
+    <span>Data: ESPN play-by-play and scoreboards</span>
     <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
   </div>
 </footer>

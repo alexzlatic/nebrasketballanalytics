@@ -1,6 +1,6 @@
-<section class="hero" id="hero">
+<section class="hero" id="hero" data-chapter="Season replay">
   <h1 class="hero-title">Every Husker shot, mapped.</h1>
-  <p class="hero-sub">Lineup ratings, shot maps and assist networks for Nebraska men's basketball, rebuilt from every play of the season and updated after each game.</p>
+  <p class="hero-sub">Nebraska men's basketball, rebuilt from every play. Updated after each game.</p>
 
   <div class="court-wrap" id="court-wrap">
     <div data-draw="court" data-source="shots" id="court"></div>
@@ -13,30 +13,15 @@
 </section>
 
 <p class="season" id="season">
-  <b data-draw="record">—</b> so far. With Nebraska on offense the Huskers score <b data-draw="offPPP">—</b> points per possession, and opponents manage <b data-draw="defPPP">—</b>. Latest: <b data-draw="last">—</b> <span data-draw="lastLabel"></span>.
+  <b data-draw="record">—</b>. Scoring <b data-draw="offPPP">—</b> per possession, allowing <b data-draw="defPPP">—</b>. Latest: <b data-draw="last">—</b> <span data-draw="lastLabel"></span>.
 </p>
 
-<nav class="explore" id="explore" aria-label="Explore">
-  <a href="onoff.html">
-    <h2>Ratings</h2>
-    <p>Points per possession scored and allowed with each Husker on the floor, for one game or the whole season.</p>
-  </a>
-  <a href="shots.html">
-    <h2>Shots</h2>
-    <p>Where the shots come from with any lineup on the floor, how well each zone goes in, and who assists whom.</p>
-  </a>
-  <a href="quality.html">
-    <h2>Shot quality</h2>
-    <p>Which shots are the best looks, who takes them, and who makes more than an average shooter would.</p>
-  </a>
-  <a href="winprob.html">
-    <h2>Win probability</h2>
-    <p>How Nebraska's odds moved through every game, the plays that swung them, and who was on the floor for it.</p>
-  </a>
-  <a href="about.html">
-    <h2>Method</h2>
-    <p>Where the data comes from, how possessions are counted, and how each game is checked against its box score.</p>
-  </a>
+<nav class="explore" id="explore" aria-label="Explore" data-chapter="Explore">
+  <a href="team.html"><h2>Team</h2><p>Résumé, projections, bracket odds, next matchups.</p></a>
+  <a href="onoff.html"><h2>Lineups</h2><p>Points per possession with each Husker on the floor.</p></a>
+  <a href="shots.html"><h2>Shots</h2><p>Shot maps by lineup, and who assists whom.</p></a>
+  <a href="quality.html"><h2>Quality</h2><p>Good looks vs. good shooting.</p></a>
+  <a href="winprob.html"><h2>Win %</h2><p>How the odds moved, and who moved them.</p></a>
 </nav>
 
 <script>

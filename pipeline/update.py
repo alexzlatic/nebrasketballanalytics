@@ -13,6 +13,7 @@
    every shot in Nebraska's games (see fit_shot_model).
 6. Write docs/data/meta.json with the games included, the update time and any
    checks that didn't match the box score.
+7. Build docs/data/team.json (pipeline/team.py): team ratings, résumé, projections.
 
 Run:  python pipeline/update.py            (uses the cache, fetches new games)
       python pipeline/update.py --refetch  (downloads every game again)
@@ -402,6 +403,12 @@ def main():
             json.dump({"updated": now, "source": "ESPN play-by-play", "games": games, "checks": checks}, f, indent=1)
     print("data changed" if changed else "no changes")
     print(f"{len(games)} games, {len(stints)} player-game rows, {len(shots)} shots")
+    try:
+        import team  # the team section: ratings, résumé, projections, matchups
+        team.build()
+    except Exception as e:  # keep the player data even if the team model fails
+        print(f"team model failed: {e}", file=sys.stderr)
+        raise
 
 
 if __name__ == "__main__":

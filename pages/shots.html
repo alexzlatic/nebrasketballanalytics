@@ -70,7 +70,7 @@
 </style>
 
 <div class="sp-wrap">
-  <h1 class="sp-title" id="title">Nebraska 2026–27 shot profile: where the shots come from, by who's on the floor</h1>
+  <h1 class="sp-title" id="title">Shots</h1>
   <p class="sp-lede" id="assist-takeaway" hidden><span data-draw="astName">—</span> set up <b data-draw="astN">—</b> baskets in this view, worth <b data-draw="astPts">—</b> points: <span data-draw="astRim">—</span>% at the rim and <span data-draw="astThree">—</span>% threes.</p>
   <p class="sp-lede" id="takeaway">Shots in this view: <b data-draw="selFga" class="dash-skeleton">—</b>, worth <b data-draw="selPps" class="dash-skeleton">—</b> points per shot, with <span data-draw="selRim" class="dash-skeleton">—</span>% at the rim and <span data-draw="selThree" class="dash-skeleton">—</span>% from three.<span id="rest-sentence"> Everything else in the same games: <span data-draw="restPps">—</span> points per shot, <span data-draw="restRim">—</span>% at the rim and <span data-draw="restThree">—</span>% from three.</span></p>
 
@@ -113,7 +113,7 @@
     </div>
   </section>
 
-  <section class="sp-card" id="map-card" data-embeddable>
+  <section class="sp-card" id="map-card" data-embeddable data-chapter="Shot map">
     <h2 id="map-heading">Shot map</h2>
     <div class="sp-bar">
       <label class="sp-ctl" for="sp-mode">Show
@@ -139,13 +139,13 @@
     <p class="sp-sub">Zones: rim under 4 ft; short 2 from 4–14 ft; long 2 from 14 ft to the arc; corner 3s from the straight part of the line. Left and right follow ESPN's shot coordinates. Zones with fewer than 8 shots are labeled but not shaded.</p>
   </section>
 
-  <section class="sp-card" id="network-card" data-embeddable>
+  <section class="sp-card" id="network-card" data-embeddable data-chapter="Assist network">
     <h2 id="network-heading">Assist network: who sets up whom</h2>
     <p class="sp-sub">Each ribbon runs from the passer to the scorer, and its width is the number of assisted baskets. It covers Nebraska's assisted baskets in the games and on/off-floor picks above. Tap a player's arc to filter the map to his assists. Tap it again to clear.</p>
     <div class="sp-network dash-skeleton" id="network" data-draw="network" data-source="assistnet"></div>
   </section>
 
-  <section class="sp-card" id="duos-card" data-embeddable>
+  <section class="sp-card" id="duos-card" data-embeddable data-chapter="Top duos">
     <h2 id="duos-heading">Top passer-to-scorer connections</h2>
     <div class="sp-tablewrap">
       <table class="sp-table" id="duos" data-source="assistnet" data-row-key="Passer,Scorer">
@@ -164,7 +164,7 @@
     </div>
   </section>
 
-  <div class="sp-grid">
+  <div class="sp-grid" data-chapter="Mix and efficiency">
     <section class="sp-card" id="mix-card" data-embeddable>
       <h2 id="mix-heading">Shot mix: share of shots from each zone</h2>
       <div class="sp-legend">
@@ -183,7 +183,7 @@
     </section>
   </div>
 
-  <section class="sp-card" id="table-card" data-embeddable>
+  <section class="sp-card" id="table-card" data-embeddable data-chapter="Zone table">
     <h2 id="table-heading">By zone</h2>
     <p class="sp-sub">Tap a column to sort. "Rest" is every other shot by the same team in the same games. Green and red mark a points-per-shot gap of 0.10 or more on at least 15 shots.</p>
     <div class="sp-tablewrap">

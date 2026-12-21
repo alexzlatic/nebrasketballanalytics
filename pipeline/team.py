@@ -1,0 +1,359 @@
+"""Team section data: a fan-made team rating, Nebraska's résumé, projections and matchups.
+
+What it does, all from ESPN's public scoreboard and box scores:
+1. Downloads every Division I result and scheduled game this season (one scoreboard
+   call per day, cached).
+2. Fits a team rating: points better than an average D-I team on a neutral floor,
+   adjusted for opponents and home court (margins capped at 25 so blowouts count less).
+3. Grades each Nebraska result by opponent strength and site, using the same
+   quadrant cutoffs the NCAA uses, applied to this rating's ranks.
+4. Simulates the rest of the regular season many times to project Nebraska's record,
+   Big Ten finish, end-of-season rating rank, and from that an NCAA bid chance and seed line.
+5. Builds four-factor matchups (shooting, turnovers, offensive rebounding, free throws)
+   for Nebraska's next opponents from their box scores.
+
+This is a simple model built for fun. It is not the NET, KenPom or ESPN's BPI, and it
+doesn't know about injuries, the committee's résumé judgments or conference tournaments.
+"""
+import datetime as dt
+import json
+import math
+import os
+import random
+import time
+from collections import defaultdict
+
+from update import API, CACHE, TEAM_ID, get_json
+
+OUT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "data", "team.json")
+SB_CACHE = os.path.join(CACHE, "scoreboard")
+CAP = 25.0           # margin cap for the rating fit
+PRIOR_GAMES = 2.0    # ridge: shrink each rating toward average as if it had played 2 average games
+SIMS = 1000
+NON_DI = "NONDI"
+
+
+def cached(path, url, max_age_h=None):
+    """Fetch url into path. max_age_h=None means never refetch once saved."""
+    if os.path.exists(path):
+        age_h = (time.time() - os.path.getmtime(path)) / 3600
+        if max_age_h is None or age_h < max_age_h:
+            with open(path) as f:
+                return json.load(f)
+    d = get_json(url)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(d, f)
+    time.sleep(0.3)
+    return d
+
+
+# ---------------------------------------------------------------- data
+
+def load_teams():
+    d = cached(os.path.join(CACHE, "teams.json"), f"{API}/teams?groups=50&limit=500", max_age_h=24 * 7)
+    teams = {}
+    for t in d["sports"][0]["leagues"][0]["teams"]:
+        t = t["team"]
+        teams[t["id"]] = {"id": t["id"], "name": t.get("location") or t["displayName"], "full": t["displayName"],
+                          "abbr": t.get("abbreviation", ""), "color": "#" + (t.get("color") or "8a919c")}
+    g = cached(os.path.join(CACHE, "groups.json"), f"{API}/groups?groups=50", max_age_h=24 * 7)
+    for conf in (g.get("groups") or [{}])[0].get("children", []):
+        for t in conf.get("teams") or []:
+            if t["id"] in teams:
+                teams[t["id"]]["conf"] = conf.get("abbreviation") or conf.get("name")
+    return teams
+
+
+def season_dates():
+    sched = get_json(f"{API}/teams/{TEAM_ID}/schedule")
+    dates = sorted(dt.date.fromisoformat(e["date"][:10]) for e in sched.get("events", []))
+    start, end = dates[0] - dt.timedelta(days=10), dates[-1]
+    out, d = [], start
+    while d <= end:
+        out.append(d)
+        d += dt.timedelta(days=1)
+    return out
+
+
+def load_games(dates):
+    today = dt.datetime.now(dt.timezone.utc).date()
+    games = {}
+    for d in dates:
+        tag = d.strftime("%Y%m%d")
+        # Days more than two days back are settled; recent and future days are refreshed.
+        age = None if d < today - dt.timedelta(days=2) else (3 if d <= today + dt.timedelta(days=1) else 24)
+        sb = cached(os.path.join(SB_CACHE, f"{tag}.json"), f"{API}/scoreboard?dates={tag}&groups=50&limit=500", max_age_h=age)
+        for e in sb.get("events", []):
+            c = e["competitions"][0]
+            side = {t["homeAway"]: t for t in c["competitors"]}
+            if "home" not in side or "away" not in side:
+                continue
+            st = c["status"]["type"]
+            g = {"id": e["id"], "date": e["date"], "neutral": bool(c.get("neutralSite")), "conf": bool(c.get("conferenceCompetition")),
+                 "home": side["home"]["team"]["id"], "away": side["away"]["team"]["id"],
+                 "final": st.get("completed", False) and st.get("name") == "STATUS_FINAL",
+                 "canceled": st.get("name") in ("STATUS_CANCELED", "STATUS_POSTPONED", "STATUS_FORFEIT")}
+            if g["final"]:
+                g["hs"], g["as"] = int(side["home"].get("score") or 0), int(side["away"].get("score") or 0)
+            games[e["id"]] = g
+    return [g for g in games.values() if not g["canceled"]]
+
+
+# ---------------------------------------------------------------- rating
+
+def fit(finals, teams):
+    key = lambda t: t if t in teams else NON_DI
+    r = defaultdict(float)
+    h = 3.0
+    for _ in range(300):
+        num, den = defaultdict(float), defaultdict(float)
+        hn = hd = 0.0
+        for g in finals:
+            a, b = key(g["home"]), key(g["away"])
+            m = max(-CAP, min(CAP, g["hs"] - g["as"]))
+            ha = 0.0 if g["neutral"] else h
+            num[a] += m - ha + r[b]; den[a] += 1
+            num[b] += -m + ha + r[a]; den[b] += 1
+            if not g["neutral"]:
+                hn += m - (r[a] - r[b]); hd += 1
+        new = {t: num[t] / (den[t] + PRIOR_GAMES) for t in den}
+        mean = sum(v for t, v in new.items() if t != NON_DI) / max(1, sum(1 for t in new if t != NON_DI))
+        new = {t: v - mean for t, v in new.items()}
+        h = hn / hd if hd else 3.0
+        delta = max(abs(new[t] - r[t]) for t in new)
+        r = defaultdict(float, new)
+        if delta < 1e-6:
+            break
+    # Game-to-game spread, measured on D-I vs D-I games that weren't expected blowouts
+    # (mismatches against non-D-I teams would inflate it and flatten every win probability).
+    resid = []
+    for g in finals:
+        if g["home"] not in teams or g["away"] not in teams:
+            continue
+        exp = r[g["home"]] - r[g["away"]] + (0 if g["neutral"] else h)
+        if abs(exp) < 15:
+            resid.append((g["hs"] - g["as"]) - exp)
+    sigma = math.sqrt(sum(x * x for x in resid) / max(1, len(resid))) if resid else 11.0
+    n = defaultdict(int)
+    for g in finals:
+        n[key(g["home"])] += 1; n[key(g["away"])] += 1
+    return dict(r), h, sigma, dict(n)
+
+
+def win_prob(diff, sigma):
+    return 0.5 * (1 + math.erf(diff / (sigma * math.sqrt(2))))
+
+
+def quadrant(rank, site):
+    """NCAA quadrant cutoffs (by site), applied to this rating's rank."""
+    cut = {"Home": (30, 75, 160), "Neutral": (50, 100, 200), "Away": (75, 135, 240)}[site]
+    if rank is None:
+        return 4
+    return 1 if rank <= cut[0] else 2 if rank <= cut[1] else 3 if rank <= cut[2] else 4
+
+
+# ---------------------------------------------------------------- box scores and four factors
+
+def four_factors(team_id, game_ids):
+    """Season four factors for a team from its box scores: offense and defense."""
+    tot = {s: defaultdict(float) for s in ("o", "d")}
+    n = 0
+    for gid in game_ids:
+        d = cached(os.path.join(CACHE, f"{gid}.json"), f"{API}/summary?event={gid}")
+        bt = {t["team"]["id"]: {s["name"]: s["displayValue"] for s in t["statistics"]} for t in d.get("boxscore", {}).get("teams", [])}
+        if team_id not in bt or len(bt) != 2:
+            continue
+        opp = [k for k in bt if k != team_id][0]
+        try:
+            for side, tid, oid in (("o", team_id, opp), ("d", opp, team_id)):
+                s, o = bt[tid], bt[oid]
+                fgm, fga = map(int, s["fieldGoalsMade-fieldGoalsAttempted"].split("-"))
+                tpm = int(s["threePointFieldGoalsMade-threePointFieldGoalsAttempted"].split("-")[0])
+                ftm, fta = map(int, s["freeThrowsMade-freeThrowsAttempted"].split("-"))
+                orb, drb_opp = int(s["offensiveRebounds"]), int(o["defensiveRebounds"])
+                to = int(s.get("totalTurnovers", s.get("turnovers", 0)))
+                pts = 2 * (fgm - tpm) + 3 * tpm + ftm
+                T = tot[side]
+                T["fgm"] += fgm; T["fga"] += fga; T["tpm"] += tpm; T["ftm"] += ftm; T["fta"] += fta
+                T["orb"] += orb; T["drb_opp"] += drb_opp; T["to"] += to; T["pts"] += pts
+        except (KeyError, ValueError):
+            continue
+        n += 1
+    out = {"games": n}
+    for side, T in tot.items():
+        if not T["fga"]:
+            continue
+        poss = T["fga"] - T["orb"] + T["to"] + 0.475 * T["fta"]
+        out[side] = {"eFG": round((T["fgm"] + 0.5 * T["tpm"]) / T["fga"], 4),
+                     "TOV": round(T["to"] / poss, 4),
+                     "ORB": round(T["orb"] / (T["orb"] + T["drb_opp"]), 4) if T["orb"] + T["drb_opp"] else None,
+                     "FTR": round(T["ftm"] / T["fga"], 4),
+                     "PPP": round(T["pts"] / poss, 4), "Pace": round(poss / n, 1) if n else None}
+    return out
+
+
+# ---------------------------------------------------------------- simulation
+
+def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
+    key = lambda t: t if t in teams else NON_DI
+    rng = random.Random(20261220)
+    di = [t for t in ratings if t != NON_DI]
+    n_total = defaultdict(int, n_played)
+    for g in future:
+        n_total[key(g["home"])] += 1; n_total[key(g["away"])] += 1
+    se = {t: sigma / math.sqrt(n_played.get(t, 0) + PRIOR_GAMES) for t in ratings}
+    res = {"wins": defaultdict(int), "confWins": defaultdict(int), "rank": [], "seed": defaultdict(int), "bid": 0, "title": 0,
+           "b10": defaultdict(lambda: defaultdict(float))}
+    neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"])]
+    for _ in range(SIMS):
+        true = {t: ratings[t] + rng.gauss(0, se[t]) for t in ratings}
+        shift = defaultdict(float)
+        wins = conf_w = 0
+        b10w = defaultdict(int)
+        for g in future:
+            a, b = key(g["home"]), key(g["away"])
+            ha = 0 if g["neutral"] else h
+            m = true[a] - true[b] + ha + rng.gauss(0, sigma)
+            # what the rating would learn from this result
+            exp = ratings[a] - ratings[b] + ha
+            mc = max(-CAP, min(CAP, m))
+            shift[a] += (mc - exp); shift[b] -= (mc - exp)
+            home_won = m > 0
+            if TEAM_ID in (g["home"], g["away"]):
+                won = home_won if g["home"] == TEAM_ID else not home_won
+                wins += won
+                if g["conf"]:
+                    conf_w += won
+            if g["conf"] and g["home"] in big_ten and g["away"] in big_ten:
+                b10w[g["home"] if home_won else g["away"]] += 1
+        final = {t: ratings[t] + shift[t] / (n_total[t] + PRIOR_GAMES) for t in di}
+        order = sorted(di, key=lambda t: -final[t])
+        rank = order.index(TEAM_ID) + 1
+        res["wins"][wins] += 1
+        res["confWins"][conf_w] += 1
+        res["rank"].append(rank)
+        # Rough bracket: about 46 at-large-calibre spots (68 minus low-major automatic
+        # bids), seeded four per line down the rating order.
+        if rank <= 46:
+            res["bid"] += 1
+            res["seed"][min(11, (rank - 1) // 4 + 1)] += 1
+        else:
+            res["seed"]["out"] += 1
+        for t in big_ten:
+            res["b10"][t]["w"] += b10w[t]
+        top = max(b10w[t] for t in big_ten) if big_ten else 0
+        if big_ten and b10w[TEAM_ID] == top:
+            res["title"] += 1
+        for t in big_ten:
+            if b10w[t] == top:
+                res["b10"][t]["title"] += 1
+    return res, neb_future
+
+
+# ---------------------------------------------------------------- main
+
+def build():
+    teams = load_teams()
+    games = load_games(season_dates())
+    finals = [g for g in games if g["final"] and (g["home"] in teams or g["away"] in teams)]
+    now = dt.datetime.now(dt.timezone.utc)
+    future = [g for g in games if not g["final"] and g["date"] > now.isoformat()[:16]
+              and (g["home"] in teams or g["away"] in teams)]
+    ratings, h, sigma, n_played = fit(finals, teams)
+    ranked = sorted([t for t in ratings if t != NON_DI], key=lambda t: -ratings[t])
+    rank = {t: i + 1 for i, t in enumerate(ranked)}
+    rec = defaultdict(lambda: [0, 0])
+    conf_rec = defaultdict(lambda: [0, 0])
+    for g in finals:
+        hw = g["hs"] > g["as"]
+        for t, w in ((g["home"], hw), (g["away"], not hw)):
+            rec[t][0 if w else 1] += 1
+            if g["conf"]:
+                conf_rec[t][0 if w else 1] += 1
+    name = lambda t: teams[t]["name"] if t in teams else "Non-D-I"
+    big_ten = [t for t, v in teams.items() if v.get("conf") == "big10"]
+
+    # Résumé
+    resume = []
+    for g in sorted(finals, key=lambda g: g["date"]):
+        if TEAM_ID not in (g["home"], g["away"]):
+            continue
+        home = g["home"] == TEAM_ID
+        opp = g["away"] if home else g["home"]
+        site = "Neutral" if g["neutral"] else ("Home" if home else "Away")
+        us, them = (g["hs"], g["as"]) if home else (g["as"], g["hs"])
+        exp = ratings[TEAM_ID] - ratings.get(opp if opp in teams else NON_DI, 0) + (0 if g["neutral"] else (h if home else -h))
+        resume.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "us": us, "them": them,
+                       "margin": us - them, "won": us > them, "oppRank": rank.get(opp), "oppRating": round(ratings.get(opp if opp in teams else NON_DI, 0), 2),
+                       "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"]})
+
+    sims, neb_future = simulate(future, ratings, h, sigma, n_played, teams, big_ten)
+    upcoming = []
+    for g in sorted(neb_future, key=lambda g: g["date"]):
+        home = g["home"] == TEAM_ID
+        opp = g["away"] if home else g["home"]
+        site = "Neutral" if g["neutral"] else ("Home" if home else "Away")
+        diff = ratings[TEAM_ID] - ratings.get(opp if opp in teams else NON_DI, 0) + (0 if g["neutral"] else (h if home else -h))
+        upcoming.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "conf": g["conf"],
+                         "oppRank": rank.get(opp), "oppRecord": rec.get(opp, [0, 0]), "margin": round(diff, 1),
+                         "winProb": round(win_prob(diff, sigma), 3), "quad": quadrant(rank.get(opp), site),
+                         "color": teams.get(opp, {}).get("color", "#8a919c")})
+
+    # Four-factor matchups for the next few opponents
+    played_by = defaultdict(list)
+    for g in finals:
+        played_by[g["home"]].append(g["id"]); played_by[g["away"]].append(g["id"])
+    neb_ff = four_factors(TEAM_ID, played_by[TEAM_ID])
+    matchups = []
+    for u in upcoming[:4]:
+        if u["oppId"] not in teams:
+            continue
+        matchups.append({"opp": u["opp"], "oppId": u["oppId"], "date": u["date"], "site": u["site"],
+                         "factors": four_factors(u["oppId"], played_by[u["oppId"]])})
+
+    n = SIMS
+    wins_now = rec[TEAM_ID][0]
+    b10 = []
+    for t in big_ten:
+        b10.append({"team": name(t), "id": t, "rating": round(ratings.get(t, 0), 2), "rank": rank.get(t),
+                    "confRecord": conf_rec.get(t, [0, 0]),
+                    "projConfWins": round(conf_rec.get(t, [0, 0])[0] + sims["b10"][t]["w"] / n, 1),
+                    "titleProb": round(sims["b10"][t]["title"] / n, 3), "color": teams[t]["color"]})
+    b10.sort(key=lambda x: -x["projConfWins"])
+    ranks = sorted(sims["rank"])
+    out = {
+        "updated": now.isoformat(timespec="seconds"),
+        "model": {"homeCourt": round(h, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
+        "nebraska": {"rating": round(ratings[TEAM_ID], 2), "rank": rank[TEAM_ID], "of": len(ranked), "record": rec[TEAM_ID],
+                     "confRecord": conf_rec[TEAM_ID], "fourFactors": neb_ff,
+                     "quadRecord": {q: [sum(1 for r in resume if r["quad"] == q and r["won"]), sum(1 for r in resume if r["quad"] == q and not r["won"])] for q in (1, 2, 3, 4)}},
+        "projection": {
+            "winsDist": {str(wins_now + k): round(v / n, 4) for k, v in sorted(sims["wins"].items())},
+            "confWinsDist": {str(conf_rec[TEAM_ID][0] + k): round(v / n, 4) for k, v in sorted(sims["confWins"].items())},
+            "games": len(neb_future), "confGames": sum(1 for g in neb_future if g["conf"]),
+            "bidProb": round(sims["bid"] / n, 3), "titleProb": round(sims["title"] / n, 3),
+            "seedDist": {str(k): round(v / n, 4) for k, v in sims["seed"].items()},
+            "rankRange": [ranks[int(0.1 * n)], ranks[n // 2], ranks[int(0.9 * n)]],
+        },
+        "resume": resume, "upcoming": upcoming, "matchups": matchups, "bigTen": b10,
+        "top": [{"team": name(t), "id": t, "rank": rank[t], "rating": round(ratings[t], 2), "record": rec.get(t, [0, 0]),
+                 "conf": teams[t].get("conf", "")} for t in ranked[:40]],
+    }
+    try:
+        with open(OUT_FILE) as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = None
+    if old and {k: v for k, v in old.items() if k != "updated"} == {k: v for k, v in json.loads(json.dumps(out)).items() if k != "updated"}:
+        print("team: no changes")
+    else:
+        with open(OUT_FILE, "w") as f:
+            json.dump(out, f, separators=(",", ":"))
+    p = out["projection"]
+    print(f"team: rating {out['nebraska']['rating']:+.1f} (#{out['nebraska']['rank']}), {len(finals)} games, "
+          f"home {h:.1f}, sigma {sigma:.1f}; bid {p['bidProb']:.0%}, B1G title {p['titleProb']:.0%}")
+
+
+if __name__ == "__main__":
+    build()

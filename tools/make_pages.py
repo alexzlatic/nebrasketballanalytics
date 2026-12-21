@@ -6,7 +6,25 @@ import hashlib, json, os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_NAME = "Nebrasketball Analytics"
-NAV = [("onoff.html", "Ratings"), ("shots.html", "Shots"), ("quality.html", "Shot quality"), ("winprob.html", "Win probability"), ("about.html", "Method")]
+# The dock: every section, in the order the chapter arrows walk through the site.
+SECTIONS = [
+    ("index.html", "Home", "home"),
+    ("team.html", "Team", "team"),
+    ("onoff.html", "Lineups", "lineups"),
+    ("shots.html", "Shots", "shots"),
+    ("quality.html", "Quality", "quality"),
+    ("winprob.html", "Win %", "win"),
+    ("about.html", "Method", "method"),
+]
+ICONS = {
+    "home": '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
+    "team": '<path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.6M17 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 20h7M10 17h4v3h-4z"/>',
+    "lineups": '<circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/>',
+    "shots": '<path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0"/><circle cx="12" cy="17.6" r="1.1"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="16.5" cy="7.5" r="1.2"/><circle cx="12" cy="11" r="1.2"/>',
+    "quality": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/>',
+    "win": '<path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/>',
+    "method": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
+}
 
 PAGES = {
     "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.",
@@ -19,6 +37,8 @@ PAGES = {
                          data={"shots": "data/shots.json"}, params={"player": "", "minFga": 20}),
     "winprob.html": dict(title="Win probability", desc="How Nebraska's win probability moved in every game, and which Huskers moved it most while on the floor.",
                          data={"wp": "data/winprob.json"}, params={"game": "", "player": "", "per40": False}),
+    "team.html": dict(title="Team", desc="Nebraska's résumé, quality of wins, projected record, NCAA tournament odds and seed line, and upcoming matchups.",
+                      data={"team": "data/team.json"}, params={"game": ""}),
     "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 
@@ -36,6 +56,7 @@ TEMPLATE = """<!doctype html>
 <link rel="stylesheet" href="assets/site.css?v={v_css}">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {site};</script>
+<script>window.SECTIONS = {sections};</script>
 <script src="assets/charts.js?v={v_js}"></script>
 </head>
 <body>
@@ -45,15 +66,25 @@ TEMPLATE = """<!doctype html>
       <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
       <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
     </a>
-    <nav class="site-nav" aria-label="Main">{nav}<span class="site-nav-bar" aria-hidden="true"></span></nav>
+    <span class="site-stamp" data-updated="data/meta.json"></span>
   </div>
 </header>
 <main class="site-main" id="dash-root">
 {body}
 </main>
+<nav class="dock" aria-label="Sections and charts">
+  <div class="dock-chapters" hidden>
+    <button type="button" class="dock-step" data-step="-1" aria-label="Previous chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+    <button type="button" class="dock-now" aria-label="Charts on this page"><span class="dock-now-name">—</span><span class="dock-dots" aria-hidden="true"></span></button>
+    <button type="button" class="dock-step" data-step="1" aria-label="Next chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="dock-sections">{dock}
+    <span class="dock-ball" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="dock-clock" cx="20" cy="20" r="18.5"/><circle class="dock-clock-fill" cx="20" cy="20" r="18.5"/><g class="dock-ball-body"><circle cx="20" cy="20" r="11" fill="#e2591c"/><path d="M20 9v22M9 20h22M12.4 12.4c4.4 4.4 4.4 10.8 0 15.2M27.6 12.4c-4.4 4.4-4.4 10.8 0 15.2" fill="none" stroke="#3a1606" stroke-width="1.1"/></g></svg></span>
+  </div>
+</nav>
 <footer class="site-footer">
   <div class="site-footer-inner">
-    <span data-updated="data/meta.json">Data source: ESPN play-by-play</span>
+    <span>Data: ESPN play-by-play and scoreboards</span>
     <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
   </div>
 </footer>
@@ -72,9 +103,13 @@ V_CSS, V_JS = version("assets/site.css"), version("assets/charts.js")
 for name, p in PAGES.items():
     body = open(os.path.join(ROOT, "pages", name)).read()
     body = re.sub(r'<meta name="dash-[^"]+"[^>]*>\s*', "", body)
-    nav = "".join(f'<a href="{href}"' + (' aria-current="page"' if href == name else "") + f">{label}</a>" for href, label in NAV)
+    dock = "".join(
+        f'\n    <a class="dock-link" href="{href}" data-section="{key}"' + (' aria-current="page"' if href == name else "") +
+        f'><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg><span>{label}</span></a>'
+        for href, label, key in SECTIONS)
+    sections = json.dumps([{"href": h, "label": l, "key": k} for h, l, k in SECTIONS])
     full_title = SITE_NAME if p["title"] == SITE_NAME else f"{p['title']} · {SITE_NAME}"
-    html = TEMPLATE.format(full_title=full_title.replace("&", "&amp;"), desc=p["desc"], nav=nav, body=body.strip(),
+    html = TEMPLATE.format(full_title=full_title.replace("&", "&amp;"), desc=p["desc"], dock=dock, sections=sections, body=body.strip(),
                            site=json.dumps({"data": p["data"], "params": p["params"]}), v_css=V_CSS, v_js=V_JS)
     with open(os.path.join(ROOT, "docs", name), "w") as f:
         f.write(html)
