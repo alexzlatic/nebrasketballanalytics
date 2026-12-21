@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18T20:21:50+00:00",
+ "updated": "2026-12-21T00:27:34+00:00",
  "source": "ESPN play-by-play",
  "games": [
   {
@@ -97,6 +97,14 @@
    "Opp": "MSM",
    "Site": "Home",
    "Result": "W 105-47"
+  },
+  {
+   "Game": "401919766",
+   "Date": "2026-12-20T21:00Z",
+   "Opponent": "Fairleigh Dickinson Knights",
+   "Opp": "FDU",
+   "Site": "Home",
+   "Result": "W 99-57"
   }
  ],
  "checks": [
@@ -107,6 +115,14 @@
     "Nebraska TO: play-by-play 11, box score 16",
     "PSU FGA: play-by-play 59, box score 60",
     "PSU ORB: play-by-play 10, box score 11"
+   ]
+  },
+  {
+   "Game": "401919766",
+   "Opp": "FDU",
+   "notes": [
+    "Will Cooper minutes: stints 3.6, box score 2",
+    "Kadyn Betts minutes: stints 3.6, box score 2"
    ]
   }
  ]
