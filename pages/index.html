@@ -17,8 +17,9 @@
     <button type="button" class="btn hm-col-more" data-col="more" hidden aria-expanded="false">Keep reading</button>
   </article>
   <section class="hm-map-card" id="map" data-chapter="Road to Detroit" aria-labelledby="map-title">
-    <div class="hm-map-head"><h2 class="hm-h2 small" id="map-title">Road to Detroit</h2><span class="hm-note" data-draw="hmMapNote"></span></div>
+    <div class="hm-map-head"><h2 class="hm-h2 small" id="map-title"><a href="road.html" class="hm-map-link">Road to Detroit</a></h2><span class="hm-note" data-draw="hmMapNote"></span></div>
     <div data-draw="hmMap"></div>
+    <a class="btn hm-road-btn" href="road.html">Every path, rooting guide and likely opponents</a>
   </section>
 </div>
 
@@ -204,7 +205,9 @@
       const t = s.g.transition().duration(HM.reduce() ? 0 : 650).ease(d3.easeBackOut.overshoot(1.4));
       const node = s.g.selectAll('g.site').data(sites, (d) => d.city).join(
         (enter) => {
-          const g = enter.append('g').attr('class', 'site').attr('transform', (d) => `translate(${d.x},${d.y})`);
+          const g = enter.append('g').attr('class', 'site rd-site').attr('tabindex', 0).attr('role', 'link').attr('transform', (d) => `translate(${d.x},${d.y})`)
+            .on('click', (e, d) => { location.href = 'road.html' + HM.hash({ city: d.city }); })
+            .on('keydown', (e, d) => { if (e.key === 'Enter') location.href = 'road.html' + HM.hash({ city: d.city }); });
           g.append('circle').attr('class', 'pulse');
           g.append('circle').attr('class', 'dot').attr('r', 0).attr('stroke', '#fff').attr('stroke-width', 2);
           g.append('text').attr('class', 'hm-map-pct');

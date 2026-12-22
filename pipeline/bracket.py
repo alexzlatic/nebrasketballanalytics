@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-SIMS = 2000
+SIMS = 8000
 FIELD, AUTOS = 76, 32
 BUBBLE_RANK = 50          # roughly the last at-large team in a 76-team field
 TOP25 = 25
@@ -92,7 +92,7 @@ def tourney_order(p):
 
 
 def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, conf_of, conf_now,
-        prior_w_at, team_id, big_ten, geo, ivy=None, sims=SIMS, seed=20261221):
+        prior_w_at, team_id, big_ten, geo, ivy=None, wins_now=0, sims=SIMS, seed=20261221):
     rng = np.random.default_rng(seed)
     T = len(ids)
     ix = {t: i for i, t in enumerate(ids)}
@@ -130,7 +130,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
         wins[:, b] += ~win; losses[:, b] += win
         if g["conf"]:
             cwin[:, a] += win; cwin[:, b] += ~win
-        played.append((a, b, ha, win))
+        played.append((a, b, ha, win, g))
 
     reg_wins, reg_losses = wins.copy(), losses.copy()
 
@@ -204,7 +204,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     for g in finals:
         a, b = key(g["home"]), key(g["away"])
         add(a, b, 0.0 if g["neutral"] else h, g["hs"] > g["as"])
-    for a, b, ha, win in played:
+    for a, b, ha, win, _ in played:
         add(a, b, ha, win)
     for a, b, mask, win in tourney_games:
         add(a, b, 0.0, win, mask.astype(float))
@@ -226,6 +226,12 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     out = Counter()
     seeds, sites, regions, reach = Counter(), Counter(), Counter(), Counter()
     field_count, avg_seed = Counter(), defaultdict(float)
+    neb_line = np.zeros(S, dtype=int); neb_best = np.full(S, -1); neb_pos = np.zeros(S, dtype=int)
+    neb_site = np.full(S, "", dtype=object); neb_region = np.full(S, "", dtype=object)
+    top16 = np.zeros((S, T), dtype=bool)
+    site_occ = {st: [()] * S for st in FIRST_WEEKEND}
+    reg_occ = {rg: [()] * S for rg in REGIONS}
+    opp = defaultdict(Counter); region_one = Counter()
     rounds = ["Field", "First Round", "Second Round", "Sweet 16", "Elite Eight", "Final Four", "Title game", "Champion"]
 
     for s in range(S):
@@ -300,10 +306,23 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
             for rg, sl in assign.items():
                 bracket[rg][line] = sl
 
+        for k in range(16):
+            top16[s, slots[k][0]] = True
+        occ = defaultdict(list)
+        for (rg, line), st in site_of.items():
+            occ[st].append(bracket[rg][line][0])
+        for st in FIRST_WEEKEND:
+            site_occ[st][s] = tuple(occ[st])
+        for rg in REGIONS:
+            reg_occ[rg][s] = tuple(bracket[rg][l][0] for l in range(1, 5))
+
         # Nebraska's placement
         if me in line_of:
             line = line_of[me]
             rg = next(r for r in REGIONS if me in bracket[r].get(line, ()))
+            neb_line[s] = line; neb_region[s] = rg; neb_site[s] = site_of[(rg, POD_OF_LINE[line])]
+            neb_pos[s] = field.index(me) + 1
+            region_one[bracket[rg][1][0]] += 1
             seeds[line] += 1
             regions[rg] += 1
             sites[site_of[(rg, POD_OF_LINE[line])]] += 1
@@ -311,8 +330,10 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
                 out["opening"] += 1
 
         # Tournament
-        def play(a, b):
+        def play(a, b, rnd):
             m = true[s, a] - true[s, b] + rng.standard_normal() * sigma
+            if a == me or b == me:
+                opp[rnd][b if a == me else a] += 1
             return a if m > 0 else b
         champs = {}
         best = None
@@ -321,7 +342,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
             for x, y in FIRST_ROUND:
                 for line in (x, y):
                     sl = bracket[rg][line]
-                    t = play(sl[0], sl[1]) if len(sl) == 2 else sl[0]
+                    t = play(sl[0], sl[1], 0) if len(sl) == 2 else sl[0]
                     if len(sl) == 2 and me in sl:
                         best = 0 if t != me else 1
                     teams_in.append(t)
@@ -329,19 +350,20 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
                 best = 1
             rnd = 1
             while len(teams_in) > 1:
-                nxt = [play(teams_in[j], teams_in[j + 1]) for j in range(0, len(teams_in), 2)]
+                nxt = [play(teams_in[j], teams_in[j + 1], rnd) for j in range(0, len(teams_in), 2)]
                 rnd += 1
                 if me in nxt:
                     best = rnd
                 teams_in = nxt
             champs[rg] = teams_in[0]
         ones = sorted(REGIONS, key=lambda rg: strong.index(rg))
-        semi = [play(champs[ones[0]], champs[ones[3]]), play(champs[ones[1]], champs[ones[2]])]
+        semi = [play(champs[ones[0]], champs[ones[3]], 5), play(champs[ones[1]], champs[ones[2]], 5)]
         if me in semi:
             best = 6
-        if play(*semi) == me:
+        if play(semi[0], semi[1], 6) == me:
             best = 7
         if best is not None:
+            neb_best[s] = best
             for k in range(best + 1):
                 reach[rounds[k]] += 1
 
@@ -369,5 +391,161 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
                         key=lambda x: (-x["bid"], x["seed"])),
         "wab": float(np.mean(wab[:, me])), "sor": float(np.mean(sor[:, me])),
     }
+    res["road"] = road_summary(ids=ids, teams=teams, me=me, team_id=team_id, geo=geo, played=played, reg_wins=reg_wins[:, me] + wins_now, all_wins=reg_wins,
+                               neb_line=neb_line, neb_site=neb_site, neb_region=neb_region, neb_best=neb_best, neb_pos=neb_pos,
+                               neb_opps={key(g["away"] if g["home"] == team_id else g["home"]) for g in list(finals) + list(future) if team_id in (g["home"], g["away"])},
+                               top16=top16, site_occ=site_occ, reg_occ=reg_occ, opp=opp, region_one=region_one, di=di)
     return res
+
+
+def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, neb_line, neb_site, neb_region, neb_best, neb_pos,
+                 top16, site_occ, reg_occ, opp, region_one, di, neb_opps=(), window_days=14):
+    """What the simulations say about how Nebraska gets to each city, and which results help."""
+    import datetime as dt
+    S = len(neb_line)
+    here = geo.get(team_id)
+    home_site = min(FIRST_WEEKEND, key=lambda st: miles(here, FIRST_WEEKEND[st])) if here else "Omaha"
+    home_region = min(REGIONS, key=lambda rg: miles(here, REGIONS[rg][1])) if here else "Midwest"
+    protected = (neb_line >= 1) & (neb_line <= 4)
+    Y = {"home": (neb_site == home_site).astype(float), "top4": protected.astype(float),
+         "seed": np.where(neb_line > 0, neb_line, 17).astype(float)}
+    used = set()
+    def tid(i):
+        used.add(ids[i]); return ids[i]
+
+    def cond(mask):
+        n = int(mask.sum())
+        if n < 50:
+            return None
+        return {"n": n, "seeds": {str(l): round(float(((neb_line == l) & mask).sum() / n), 3) for l in range(1, 17) if ((neb_line == l) & mask).any()},
+                "wins": float(np.median(reg_wins[mask]))}
+
+    cities = {}
+    for st in FIRST_WEEKEND:
+        m = neb_site == st
+        c = cond(m) or {}
+        # Who holds this site's top-four-seed spots when Nebraska is a top-four seed sent somewhere else
+        other = protected & ~m
+        blk = Counter()
+        for s in np.flatnonzero(other):
+            for i in site_occ[st][s]:
+                blk[i] += 1
+        n_other = max(1, int(other.sum()))
+        cities[st] = {"kind": "site", "p": round(float(m.mean()), 4), **c,
+                      "blockers": [{"id": tid(i), "share": round(v / n_other, 3)} for i, v in blk.most_common(6) if i != me]}
+    for rg, (city, _) in REGIONS.items():
+        m = neb_region == rg
+        c = cond(m) or {}
+        other = protected & ~m
+        blk = Counter()
+        for s in np.flatnonzero(other):
+            for i in reg_occ[rg][s]:
+                blk[i] += 1
+        n_other = max(1, int(other.sum()))
+        cities[city] = {"kind": "region", "region": rg, "p": round(float(m.mean()), 4), **c,
+                        "sweet16": round(float((m & (neb_best >= 3)).mean()), 4),
+                        "blockers": [{"id": tid(i), "share": round(v / n_other, 3)} for i, v in blk.most_common(6) if i != me]}
+    cities["Detroit"] = {"kind": "final", "p": round(float((neb_best >= 5).mean()), 4)}
+
+    # What one more win for each team does to Nebraska's odds, holding Nebraska's own results fixed.
+    # Pooling a team's games this way is far steadier than splitting the simulations game by game.
+    keys = ["home", "top4", "seed"]
+    T = len(ids)
+    vs_neb = np.zeros((S, T))
+    neb_games = []
+    for a, b, ha, w, g in played:
+        if me in (a, b):
+            o = b if a == me else a
+            vs_neb[:, o] += (~w if a == me else w)
+    X = all_wins.astype(float) - vs_neb            # wins that weren't against Nebraska
+    Z = np.stack([np.ones(S), reg_wins.astype(float)], axis=1)
+    def resid(M):
+        coef, *_ = np.linalg.lstsq(Z, M, rcond=None)
+        return M - Z @ coef
+    Xr = resid(X)
+    beta, beta_se = {}, {}
+    for k in keys:
+        yr = resid(Y[k])
+        sxx = (Xr * Xr).sum(axis=0)
+        bk = np.where(sxx > 1e-9, (Xr * yr[:, None]).sum(axis=0) / np.maximum(sxx, 1e-9), 0.0)
+        res_var = ((yr[:, None] - Xr * bk[None, :]) ** 2).sum(axis=0) / max(1, S - 3)
+        beta[k] = bk; beta_se[k] = np.sqrt(res_var / np.maximum(sxx, 1e-9))
+    today = dt.datetime.now(dt.timezone.utc).date()
+    end = today + dt.timedelta(days=window_days)
+    contender = top16.mean(axis=0) >= 0.02
+    relevant = {ids[i]: bool(contender[i] or i in neb_opps) for i in range(len(ids))}
+    rows_soon, rows_all = [], []
+    for j, (a, b, ha, w, g) in enumerate(played):
+        if me in (a, b):
+            mine_home = a == me
+            won = w if mine_home else ~w
+            n1 = int(won.sum())
+            tid(b if mine_home else a)
+            row = {"date": g["date"], "opp": ids[b if mine_home else a], "site": "Neutral" if g["neutral"] else ("Home" if mine_home else "Away"),
+                   "pWin": round(n1 / S, 3)}
+            for lab, m in (("win", won), ("loss", ~won)):
+                row[lab] = {k: (round(float(Y[k][m].mean()), 4) if m.sum() >= 30 else None) for k in keys}
+            neb_games.append(row)
+            continue
+        if not (di[a] and di[b]):
+            continue
+        imp = {k: float(beta[k][a] - beta[k][b]) for k in keys}
+        z = {k: abs(imp[k]) / max(1e-9, math.hypot(beta_se[k][a], beta_se[k][b])) for k in keys}
+        row = {"date": g["date"], "home": ids[a], "away": ids[b], "neutral": g["neutral"], "pHome": round(float(w.mean()), 3),
+               "impact": {k: round(v, 4) for k, v in imp.items()}, "z": {k: round(v, 1) for k, v in z.items()}}
+        rows_all.append(row)
+        if dt.date.fromisoformat(g["date"][:10]) <= end:
+            rows_soon.append(row)
+    def top(rows, k, n):
+        # Rank by how much the result moves Nebraska's odds, favouring games that could go either way.
+        stakes = lambda r: abs(r["impact"][k]) * math.sqrt(4 * r["pHome"] * (1 - r["pHome"]))
+        # Both results plausible, clearly above simulation noise, and a contender or Nebraska opponent involved.
+        live = (r for r in rows if r["z"][k] >= 3.5 and 0.1 <= r["pHome"] <= 0.9 and (relevant[r["home"]] or relevant[r["away"]]))
+        return sorted(live, key=lambda r: -stakes(r))[:n]
+    rooting = {k: top(rows_soon, k, 10) for k in keys}
+    season = {k: top(rows_all, k, 10) for k in keys}
+    for rows in list(rooting.values()) + list(season.values()):
+        for r in rows:
+            used.update((r["home"], r["away"]))
+
+    # Teams to watch: whose wins cost Nebraska the most, per win, with how many games they have left.
+    left = Counter()
+    for a, b, *_ in played:
+        left[a] += 1; left[b] += 1
+    watch = []
+    for i in range(T):
+        if i == me or not di[i] or left[i] == 0:
+            continue
+        z = abs(beta["home"][i]) / max(beta_se["home"][i], 1e-9)
+        if beta["home"][i] < 0 and z >= 2.5:
+            watch.append({"id": ids[i], "home": round(float(beta["home"][i]), 4), "top4": round(float(beta["top4"][i]), 4),
+                          "seed": round(float(beta["seed"][i]), 4), "pTop16": round(float(top16[:, i].mean()), 3), "left": int(left[i])})
+    watch.sort(key=lambda r: r["home"])
+    watch = watch[:8]
+    used.update(r["id"] for r in watch)
+
+    # Final regular-season wins against seed line
+    ws = sorted(set(reg_wins.tolist()))
+    rows = []
+    for w in ws:
+        m = reg_wins == w
+        n = int(m.sum())
+        if n < S * 0.005:
+            continue
+        rows.append({"wins": int(w), "share": round(n / S, 4), "home": round(float(Y["home"][m].mean()), 3),
+                     "top4": round(float(Y["top4"][m].mean()), 3), "seed": round(float(Y["seed"][m].mean()), 2),
+                     "lines": {str(l): round(float((neb_line[m] == l).mean()), 3) for l in range(1, 13) if (neb_line[m] == l).any()}})
+
+    names = ["Opening Round", "First Round", "Second Round", "Sweet 16", "Elite Eight", "Final Four", "Title game"]
+    opponents = {}
+    for rnd, cnt in sorted(opp.items()):
+        opponents[names[rnd]] = [{"id": tid(i), "p": round(v / S, 4)} for i, v in cnt.most_common(5)]
+    ones = [{"id": tid(i), "p": round(v / S, 4)} for i, v in region_one.most_common(6) if i != me]
+    pos = Counter(neb_pos[neb_pos > 0].tolist())
+    info = {t: {"name": teams[t]["name"], "abbr": teams[t].get("abbr", ""), "color": teams[t].get("color", "#8a919c")} for t in used if t in teams}
+    return {"homeSite": home_site, "homeRegion": home_region, "homeRegionCity": REGIONS[home_region][0],
+            "outcomes": {"home": round(float(Y["home"].mean()), 4), "top4": round(float(Y["top4"].mean()), 4), "seed": round(float(Y["seed"].mean()), 2)},
+            "cities": cities, "rooting": {"through": end.isoformat(), **rooting}, "season": season, "nebGames": neb_games,
+            "watch": watch, "winsSeed": rows, "opponents": opponents, "regionOne": ones,
+            "position": {str(k): round(v / S, 4) for k, v in sorted(pos.items())}, "teams": info}
 

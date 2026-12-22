@@ -10,6 +10,7 @@ SITE_NAME = "Nebrasketball Analytics"
 SECTIONS = [
     ("index.html", "Home", "home"),
     ("team.html", "Team", "team"),
+    ("road.html", "March", "road"),
     ("onoff.html", "Lineups", "lineups"),
     ("shots.html", "Shots", "shots"),
     ("quality.html", "Quality", "quality"),
@@ -22,6 +23,7 @@ ICONS = {
     "lineups": '<circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/>',
     "shots": '<path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0"/><circle cx="12" cy="17.6" r="1.1"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="16.5" cy="7.5" r="1.2"/><circle cx="12" cy="11" r="1.2"/>',
     "quality": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/>',
+    "road": '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
     "win": '<path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/>',
     "method": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
 }
@@ -40,6 +42,8 @@ PAGES = {
                          data={"wp": "data/winprob.json"}, params={"game": "", "player": "", "per40": False}),
     "team.html": dict(title="Team", desc="Nebraska's résumé, quality of wins, projected record, NCAA tournament odds and seed line, and upcoming matchups.",
                       data={"team": "data/team.json"}, params={"game": ""}),
+    "road.html": dict(title="Road to Detroit", desc="Where Nebraska could play in the NCAA tournament, from thousands of simulated seasons: city odds, who's in the way, a rooting guide and likely opponents.",
+                      data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home"}),
     "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 

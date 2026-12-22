@@ -1,0 +1,384 @@
+<div class="a-wrap rd">
+  <section class="rd-hero" id="top" data-chapter="Overview">
+    <h1 class="a-title">Road to Detroit</h1>
+    <p class="rd-lede" data-draw="rdLede">Where simulated seasons send Nebraska, and the results that help.</p>
+    <div class="rd-tiles" data-draw="rdTiles"></div>
+  </section>
+
+  <section class="a-card rd-map-card" id="cities" data-chapter="Cities" aria-labelledby="cities-title">
+    <div class="rd-head"><h2 id="cities-title">Every city on the way</h2><div class="a-seg" role="group" aria-label="Round" data-draw="rdTabs"></div></div>
+    <p class="a-sub">Tap a city to see how Nebraska gets there and who stands in the way.</p>
+    <div class="rd-map-grid">
+      <div data-draw="rdMap"></div>
+      <aside class="rd-city" data-draw="rdCity" aria-live="polite"></aside>
+    </div>
+  </section>
+
+  <section class="a-card" id="rooting" data-chapter="Rooting guide" aria-labelledby="root-title">
+    <div class="rd-head"><h2 id="root-title">Rooting guide</h2><div class="a-seg" role="group" aria-label="Goal" data-draw="rdGoal"></div></div>
+    <p class="a-sub" data-draw="rdRootSub">The other games coming up that move Nebraska's odds the most, and who to pull for.</p>
+    <div class="rd-root" data-draw="rdRoot"></div>
+  </section>
+
+  <section class="a-card" id="watch" data-chapter="Teams to watch" aria-labelledby="watch-title">
+    <h2 id="watch-title">Teams to watch</h2>
+    <p class="a-sub">The teams whose wins cost Nebraska the most, per win, with Nebraska's own results held fixed.</p>
+    <div class="rd-watch" data-draw="rdWatch"></div>
+  </section>
+
+  <section class="a-card" id="games" data-chapter="Nebraska's games" aria-labelledby="games-title">
+    <h2 id="games-title">What each game is worth</h2>
+    <p class="a-sub" data-draw="rdGamesSub">Nebraska's chance at the goal above if it wins each game (scarlet) or loses it (blue).</p>
+    <div class="rd-dumb" data-draw="rdGames"></div>
+  </section>
+
+  <section class="a-card" id="wins" data-chapter="Wins and seeds" aria-labelledby="wins-title">
+    <h2 id="wins-title">Wins and seeds</h2>
+    <p class="a-sub">Each row is a final regular-season win total: how often it happens, the seed line it brings, and Nebraska's chance at its closest first-weekend site.</p>
+    <div class="rd-heat-wrap"><table class="rd-heat" data-draw="rdHeat"></table></div>
+  </section>
+
+  <section class="a-card" id="opponents" data-chapter="Likely opponents" aria-labelledby="opp-title">
+    <h2 id="opp-title">Likely opponents</h2>
+    <p class="a-sub">The teams Nebraska is most likely to face in each round, out of all simulations.</p>
+    <div class="rd-opp" data-draw="rdOpp"></div>
+  </section>
+
+  <section class="a-card" id="position" data-chapter="Seed list" aria-labelledby="pos-title">
+    <h2 id="pos-title">Spot on the seed list</h2>
+    <p class="a-sub">Where Nebraska lands on the committee's 1 to 76 ranking. Every four spots is a seed line.</p>
+    <div class="a-chart" data-draw="rdPos" style="min-height: 220px"></div>
+  </section>
+</div>
+
+<script>
+  window.RD = {
+    d: () => { const x = dash.data('road'); return x.status === 'ok' && x.meta ? x.meta : null; },
+    pct: (p) => (p == null ? '—' : p >= 0.995 && p < 1 ? '>99%' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),
+    pts: (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)} pts`,
+    day: (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }),
+    el: (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    name: (id) => { const d = window.RD.d(); return (d && d.teams[id] && d.teams[id].name) || 'TBD'; },
+    // A team logo from ESPN, with the team's initials in its colour if the image doesn't load.
+    logo: (id, size = 28) => {
+      const d = window.RD.d(); const t = (d && d.teams[id]) || {};
+      const w = window.RD.el('span', 'rd-logo'); w.style.width = w.style.height = size + 'px';
+      const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.width = img.height = size;
+      img.src = `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+      img.onerror = () => { w.classList.add('fallback'); w.style.background = t.color || '#8a919c'; w.textContent = (t.abbr || t.name || '?').slice(0, 3); img.remove(); };
+      w.appendChild(img); return w;
+    },
+    goal: () => {
+      const d = window.RD.d(); const k = dash.params().out || 'home';
+      const site = d ? d.homeSite : 'Omaha';
+      return { key: k, label: k === 'home' ? `Playing in ${site}` : k === 'top4' ? 'A top-4 seed' : 'Seed line', seedy: k === 'seed', site };
+    },
+    onView: (el, fn) => {
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) { fn(); return; }
+      const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); fn(); } }, { threshold: 0.2 });
+      io.observe(el);
+    },
+  };
+</script>
+
+<script>
+  dash.draw('rdLede', (el) => { const d = RD.d(); if (d) el.textContent = `Where ${d.sims.toLocaleString()} simulated seasons send Nebraska in March, and the results that help.`; });
+  dash.draw('rdTiles', (el) => {
+    const d = RD.d(); const b = dash.data('bracket'); if (!d || b.status !== 'ok' || el.dataset.built) return;
+    el.dataset.built = '1';
+    const r = b.meta.reach || {};
+    const tiles = [
+      [RD.pct(d.outcomes.home), `Playing in ${d.homeSite}`, 'cities', d.homeSite],
+      [RD.pct(d.outcomes.top4), 'A top-4 seed', 'wins'],
+      [d.outcomes.seed.toFixed(1), 'Average seed', 'position'],
+      [RD.pct(r['Sweet 16']), 'Sweet 16', 'opponents'],
+      [RD.pct(r['Final Four']), 'Final Four in Detroit', 'cities', 'Detroit'],
+    ];
+    tiles.forEach(([v, l, anchor, city], i) => {
+      const a = RD.el('a', 'rd-tile' + (i === 0 ? ' dark' : '')); a.href = '#' + anchor; a.style.setProperty('--i', i);
+      a.append(RD.el('b', null, v), RD.el('span', null, l));
+      if (city) a.addEventListener('click', () => dash.setParams({ city }));
+      el.appendChild(a);
+    });
+    requestAnimationFrame(() => el.classList.add('in'));
+  });
+</script>
+
+<script>
+  // The map, with every city clickable.
+  window.rdView = () => {
+    const c = dash.params().city, d = RD.d();
+    if (!d || !c) return 'site';
+    const k = d.cities[c] && d.cities[c].kind;
+    return k === 'region' ? 'region' : 'site';
+  };
+  dash.draw('rdTabs', (el) => {
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      [['site', 'First weekend'], ['region', 'Regionals']].forEach(([v, l]) => {
+        const b = RD.el('button', null, l); b.type = 'button'; b.dataset.v = v;
+        b.addEventListener('click', () => {
+          const d = RD.d(); if (!d) return;
+          dash.setParams({ city: v === 'site' ? d.homeSite : d.homeRegionCity });
+        });
+        el.appendChild(b);
+      });
+    }
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === rdView())));
+  });
+  dash.draw('rdMap', {
+    mount(el) { return { svg: d3.select(el).append('svg').attr('class', 'hm-map rd-map').attr('role', 'img'), built: false }; },
+    update(el, s) {
+      const m = dash.data('usmap'), d = RD.d(); if (m.status !== 'ok' || !d) return;
+      const map = m.meta;
+      if (!s.built) {
+        s.built = true;
+        s.svg.attr('viewBox', map.viewBox.join(' '));
+        s.svg.append('path').attr('d', map.outline).attr('fill', '#f4f6f8').attr('stroke', '#cfd5dc').attr('stroke-width', 1.2);
+        s.svg.append('path').attr('d', map.borders).attr('fill', 'none').attr('stroke', '#fff').attr('stroke-width', 1.4);
+        s.g = s.svg.append('g');
+        const [hx, hy] = map.sites[map.home];
+        const home = s.svg.append('g').attr('aria-hidden', 'true');
+        home.append('path').attr('d', `M${hx - 39} ${hy}h33`).attr('stroke', '#000');
+        home.append('circle').attr('cx', hx).attr('cy', hy).attr('r', 4.5).attr('fill', '#fff').attr('stroke', '#000').attr('stroke-width', 2);
+        home.append('text').attr('x', hx - 43).attr('y', hy + 4).attr('text-anchor', 'end').attr('class', 'hm-map-home').text(map.home);
+        const [fx, fy] = map.sites.Detroit;
+        const ff = s.svg.append('g').attr('class', 'rd-ff').attr('tabindex', 0).attr('role', 'button')
+          .attr('aria-label', `Detroit, Final Four: ${RD.pct(d.cities.Detroit.p)}`).on('click', () => dash.setParams({ city: 'Detroit' }))
+          .on('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dash.setParams({ city: 'Detroit' }); } });
+        ff.append('circle').attr('cx', fx).attr('cy', fy).attr('r', 16).attr('fill', 'transparent');
+        ff.append('path').attr('d', `M${fx} ${fy - 12}l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9-7-3.7-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1z`).attr('class', 'rd-star');
+        ff.append('text').attr('x', fx + 14).attr('y', fy - 12).attr('class', 'hm-map-pct').text(`Detroit ${RD.pct(d.cities.Detroit.p)}`);
+        ff.append('text').attr('x', fx + 14).attr('y', fy + 3).attr('class', 'hm-map-city').text('Final Four');
+      }
+      const view = rdView(); const sel = dash.params().city || d.homeSite;
+      s.svg.select('.rd-ff').classed('on', sel === 'Detroit');
+      const sites = Object.entries(d.cities).filter(([, v]) => v.kind === view).map(([city, v]) => ({ city, ...v, x: map.sites[city][0], y: map.sites[city][1] }))
+        .sort((a, b) => b.p - a.p);
+      s.svg.attr('aria-label', 'Map of where Nebraska could play: ' + sites.slice(0, 4).map((x) => `${x.city} ${RD.pct(x.p)}`).join(', '));
+      const R = (p) => 7 + 40 * Math.sqrt(p);
+      const t = s.g.transition().duration(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 600).ease(d3.easeBackOut.overshoot(1.3));
+      const node = s.g.selectAll('g.site').data(sites, (x) => x.city).join(
+        (en) => {
+          const g = en.append('g').attr('class', 'site rd-site').attr('tabindex', 0).attr('role', 'button').attr('transform', (x) => `translate(${x.x},${x.y})`);
+          g.append('circle').attr('class', 'pulse');
+          g.append('circle').attr('class', 'dot').attr('r', 0).attr('stroke', '#fff').attr('stroke-width', 2);
+          g.append('text').attr('class', 'hm-map-pct'); g.append('text').attr('class', 'hm-map-city');
+          return g;
+        },
+        (up) => up,
+        (ex) => ex.call((x) => x.select('.dot').transition(t).attr('r', 0)).transition(t).style('opacity', 0).remove());
+      node.style('opacity', 1)
+        .attr('aria-label', (x) => `${x.city}${x.region ? ', ' + x.region : ''}: ${RD.pct(x.p)}. Show how Nebraska gets there.`)
+        .attr('aria-pressed', (x) => String(x.city === sel))
+        .on('click', (e, x) => dash.setParams({ city: x.city }))
+        .on('keydown', (e, x) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dash.setParams({ city: x.city }); } });
+      node.select('.dot').attr('fill', (x) => (x.city === sel ? '#d00000' : '#4f6d8f')).attr('fill-opacity', (x) => (x.city === sel ? 0.92 : 0.5)).transition(t).attr('r', (x) => R(x.p));
+      node.select('.pulse').attr('r', (x) => R(x.p)).attr('fill', '#d00000').style('display', (x) => (x.city === sel ? null : 'none'));
+      const below = (x) => x.x > 800;
+      node.select('.hm-map-pct').attr('x', (x) => (below(x) ? 0 : R(x.p) + 6)).attr('y', (x) => (below(x) ? R(x.p) + 17 : -1)).attr('text-anchor', (x) => (below(x) ? 'middle' : 'start')).text((x) => RD.pct(x.p));
+      node.select('.hm-map-city').attr('x', (x) => (below(x) ? 0 : R(x.p) + 6)).attr('y', (x) => (below(x) ? R(x.p) + 31 : 14)).attr('text-anchor', (x) => (below(x) ? 'middle' : 'start'))
+        .text((x) => (x.region ? `${x.city}, ${x.region}` : x.city));
+    },
+  });
+  dash.draw('rdCity', (el) => {
+    const d = RD.d(); if (!d) return;
+    const name = dash.params().city || d.homeSite;
+    const c = d.cities[name]; if (!c) return;
+    const kids = [];
+    const head = RD.el('div', 'rd-city-head');
+    head.append(RD.el('span', 'rd-kicker', c.kind === 'site' ? 'First and second rounds' : c.kind === 'region' ? `${c.region} Regional` : 'Final Four'),
+      RD.el('b', 'rd-city-name', name), RD.el('b', 'rd-city-p', RD.pct(c.p)));
+    kids.push(head);
+    if (c.kind === 'final') {
+      kids.push(RD.el('p', 'rd-city-txt', `Nebraska reaches the Final Four in ${RD.pct(c.p)} of simulations. Tap Opponents below for who stands in the way.`));
+    } else {
+      if (c.kind === 'region') kids.push(RD.el('p', 'rd-city-txt', `Placed in this region ${RD.pct(c.p)} of the time; actually plays here, by reaching the Sweet 16, ${RD.pct(c.sweet16)}.`));
+      if (c.seeds && c.n) {
+        const box = RD.el('div', 'rd-city-seeds'); box.append(RD.el('span', 'rd-kicker', 'Seed when Nebraska lands here'));
+        const max = Math.max(...Object.values(c.seeds));
+        Object.entries(c.seeds).filter(([, v]) => v >= 0.01).forEach(([l, v]) => {
+          const row = RD.el('div', 'rd-bar-row'); row.append(RD.el('b', null, l));
+          const bar = RD.el('span', 'rd-bar'); const f = RD.el('i'); f.style.width = `${(v / max) * 100}%`; bar.appendChild(f);
+          row.append(bar, RD.el('span', null, RD.pct(v))); box.appendChild(row);
+        });
+        kids.push(box);
+        kids.push(RD.el('p', 'rd-city-txt', `Typical final record when this happens: ${Math.round(c.wins)} regular-season wins.`));
+      } else if (c.p < 0.01) {
+        kids.push(RD.el('p', 'rd-city-txt', 'This only happens in a handful of simulations.'));
+      }
+      if (c.blockers && c.blockers.length) {
+        const box = RD.el('div', 'rd-block'); box.append(RD.el('span', 'rd-kicker', c.kind === 'site' ? `Who holds ${name} when Nebraska is a top-4 seed sent elsewhere` : `Top-4 seeds in this region when Nebraska is a top-4 seed placed elsewhere`));
+        c.blockers.slice(0, 5).forEach((x) => {
+          const row = RD.el('div', 'rd-team-row'); row.append(RD.logo(x.id, 24), RD.el('b', null, RD.name(x.id)), RD.el('span', null, RD.pct(x.share)));
+          box.appendChild(row);
+        });
+        kids.push(box);
+      }
+    }
+    el.replaceChildren(...kids);
+  });
+</script>
+
+<script>
+  // Rooting guide, teams to watch, and Nebraska's own games.
+  dash.draw('rdGoal', (el) => {
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      [['home', 'Omaha'], ['top4', 'Top-4 seed'], ['seed', 'Seed line']].forEach(([v, l]) => {
+        const b = RD.el('button', null, l); b.type = 'button'; b.dataset.v = v; b.addEventListener('click', () => dash.setParams({ out: v })); el.appendChild(b);
+      });
+    }
+    const d = RD.d(); if (d) el.querySelector('[data-v="home"]').textContent = d.homeSite;
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === (dash.params().out || 'home'))));
+  });
+  dash.draw('rdRootSub', (el) => {
+    const d = RD.d(); if (!d) return; const g = RD.goal();
+    el.textContent = `Games through ${RD.day(d.rooting.through + 'T18:00:00Z')} that move Nebraska's odds of ${g.key === 'home' ? `playing in ${g.site}` : g.key === 'top4' ? 'a top-4 seed' : 'a better seed line'} the most, and who to pull for.`;
+  });
+  dash.draw('rdRoot', (el) => {
+    const d = RD.d(); if (!d) return; const g = RD.goal();
+    const rows = d.rooting[g.key] || [];
+    if (!rows.length) { el.replaceChildren(RD.el('p', 'a-msg', 'No games in the next two weeks move this much.')); return; }
+    const max = Math.max(...rows.map((r) => Math.abs(r.impact[g.key])));
+    el.replaceChildren(...rows.map((r, i) => {
+      const imp = r.impact[g.key];
+      // For the seed line, lower is better; for the odds, higher is better.
+      const homeGood = g.seedy ? imp < 0 : imp > 0;
+      const pick = homeGood ? r.home : r.away, other = homeGood ? r.away : r.home;
+      const pPick = homeGood ? r.pHome : 1 - r.pHome;
+      const row = RD.el('div', 'rd-root-row'); row.style.setProperty('--i', i);
+      const when = RD.el('span', 'rd-when', RD.day(r.date));
+      const who = RD.el('span', 'rd-who');
+      const p1 = RD.el('span', 'rd-pick'); p1.append(RD.logo(pick, 30), RD.el('b', null, RD.name(pick)));
+      const p2 = RD.el('span', 'rd-over'); p2.append(RD.el('span', 'rd-vs', 'over'), RD.logo(other, 22), RD.el('span', null, RD.name(other)));
+      who.append(p1, p2);
+      const val = Math.abs(imp);
+      const bar = RD.el('span', 'rd-imp'); const f = RD.el('i'); f.style.setProperty('--w', `${(val / max) * 100}%`); bar.appendChild(f);
+      const num = RD.el('b', 'rd-imp-num', g.seedy ? `${val.toFixed(2)} lines` : `+${(val * 100).toFixed(1)} pts`);
+      const ch = RD.el('span', 'rd-chance', `${RD.pct(pPick)} to happen`);
+      row.append(when, who, bar, num, ch);
+      row.setAttribute('aria-label', `${RD.day(r.date)}: root for ${RD.name(pick)} over ${RD.name(other)}. Worth ${num.textContent}; ${ch.textContent}.`);
+      return row;
+    }));
+    el.classList.remove('in'); RD.onView(el, () => requestAnimationFrame(() => el.classList.add('in')));
+  });
+  dash.draw('rdWatch', (el) => {
+    const d = RD.d(); if (!d) return; const g = RD.goal();
+    el.replaceChildren(...d.watch.map((w) => {
+      const c = RD.el('div', 'rd-watch-card');
+      const top = RD.el('div', 'rd-watch-top'); top.append(RD.logo(w.id, 40), RD.el('b', null, RD.name(w.id)));
+      const v = w[g.key];
+      const val = g.seedy ? `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(2)} seed lines` : RD.pts(v);
+      c.append(top, RD.el('b', 'rd-watch-num', val), RD.el('span', 'rd-watch-lab', `for Nebraska with each ${RD.name(w.id)} win`),
+        RD.el('span', 'rd-watch-sub', `${w.left} games left, top-4 seed ${RD.pct(w.pTop16)}`));
+      return c;
+    }));
+  });
+  dash.draw('rdGamesSub', (el) => {
+    const g = RD.goal(); el.textContent = g.seedy ? "Nebraska's average seed line if it wins each game (scarlet) or loses it (blue)." : `Nebraska's chance of ${g.key === 'home' ? 'playing in ' + g.site : 'a top-4 seed'} if it wins each game (scarlet) or loses it (blue).`;
+  });
+  dash.draw('rdGames', {
+    mount(el) { return { svg: d3.select(el).append('svg').attr('role', 'img') }; },
+    update(el, s) {
+      const d = RD.d(); if (!d) return; const g = RD.goal();
+      const rows = d.nebGames.filter((x) => x.win[g.key] != null && x.loss[g.key] != null);
+      const W = Math.max(320, el.clientWidth), rowH = 34, m = { t: 26, r: 46, b: 8, l: W < 560 ? 118 : 190 };
+      const H = m.t + rows.length * rowH + m.b;
+      const vals = rows.flatMap((x) => [x.win[g.key], x.loss[g.key]]);
+      const x = g.seedy ? d3.scaleLinear().domain([Math.max(...vals) + 0.2, Math.max(0.6, Math.min(...vals) - 0.2)]).range([m.l, W - m.r])
+        : d3.scaleLinear().domain([Math.max(0, Math.min(...vals) - 0.05), Math.min(1, Math.max(...vals) + 0.05)]).range([m.l, W - m.r]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('aria-label', `What each of Nebraska's ${rows.length} remaining games is worth`);
+      svg.selectAll('*').remove();
+      svg.append('g').attr('transform', `translate(0,${m.t - 6})`).call(d3.axisTop(x).ticks(5).tickFormat(g.seedy ? (v) => v.toFixed(1) : d3.format('.0%')).tickSize(0))
+        .call((a) => a.select('.domain').remove()).selectAll('text').style('font-size', '11.5px').style('fill', '#6a717c');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      rows.forEach((r, i) => {
+        const y = m.t + i * rowH + rowH / 2;
+        const gg = svg.append('g');
+        gg.append('text').attr('x', m.l - 12).attr('y', y + 4).attr('text-anchor', 'end').style('font-size', '13px').style('font-weight', 600)
+          .text(`${r.site === 'Away' ? 'at ' : ''}${RD.name(r.opp)}`);
+        gg.append('text').attr('x', m.l - 12).attr('y', y + 17).attr('text-anchor', 'end').style('font-size', '11px').style('fill', '#6a717c')
+          .text(`${RD.day(r.date)}, ${RD.pct(r.pWin)} to win`);
+        const a = x(r.loss[g.key]), b = x(r.win[g.key]);
+        const ln = gg.append('line').attr('x1', a).attr('x2', reduce ? b : a).attr('y1', y).attr('y2', y).attr('stroke', '#cfd5dc').attr('stroke-width', 4).attr('stroke-linecap', 'round');
+        gg.append('circle').attr('cx', a).attr('cy', y).attr('r', 6).attr('fill', '#4f6d8f');
+        const w = gg.append('circle').attr('cx', reduce ? b : a).attr('cy', y).attr('r', 7).attr('fill', '#d00000');
+        if (!reduce) { ln.transition().delay(i * 40).duration(650).ease(d3.easeCubicOut).attr('x2', b); w.transition().delay(i * 40).duration(650).ease(d3.easeBackOut).attr('cx', b); }
+        const diff = r.win[g.key] - r.loss[g.key];
+        gg.append('text').attr('x', W - m.r + 8).attr('y', y + 4).style('font-size', '12px').style('font-weight', 700).style('font-variant-numeric', 'tabular-nums')
+          .text(g.seedy ? `${Math.abs(diff).toFixed(1)}` : `${Math.round(Math.abs(diff) * 100)}`);
+      });
+      svg.append('text').attr('x', W - m.r + 8).attr('y', m.t - 10).style('font-size', '11px').style('fill', '#6a717c').text(g.seedy ? 'lines' : 'pts');
+    },
+  });
+</script>
+
+<script>
+  // Wins and seeds, opponents, seed-list position.
+  dash.draw('rdHeat', (el) => {
+    const d = RD.d(); if (!d) return;
+    const lines = d3.range(1, 9);
+    const head = RD.el('thead'); const hr = RD.el('tr');
+    hr.append(RD.el('th', null, 'Wins'), RD.el('th', null, 'How often'), ...lines.map((l) => RD.el('th', null, l === 8 ? '8+' : String(l))), RD.el('th', null, d.homeSite));
+    hr.querySelectorAll('th').forEach((th) => th.setAttribute('scope', 'col'));
+    head.appendChild(hr);
+    const body = RD.el('tbody');
+    const color = d3.scaleSequential((t) => d3.interpolateRgb('#ffffff', '#d00000')(Math.pow(t, 0.8))).domain([0, 0.6]);
+    d.winsSeed.slice().reverse().forEach((r) => {
+      const tr = RD.el('tr');
+      const th = RD.el('th', null, `${r.wins}`); th.setAttribute('scope', 'row'); tr.appendChild(th);
+      const sh = RD.el('td', 'rd-share'); const b = RD.el('i'); b.style.width = `${Math.min(100, r.share * 400)}%`; sh.append(b, RD.el('span', null, RD.pct(r.share))); tr.appendChild(sh);
+      lines.forEach((l) => {
+        const v = l === 8 ? Object.entries(r.lines).filter(([k]) => +k >= 8).reduce((a, [, x]) => a + x, 0) : (r.lines[l] || 0);
+        const td = RD.el('td', 'rd-cell', v >= 0.005 ? RD.pct(v) : '');
+        td.style.background = color(v); td.style.color = v > 0.33 ? '#fff' : '#000';
+        tr.appendChild(td);
+      });
+      const om = RD.el('td', 'rd-om', RD.pct(r.home)); tr.appendChild(om);
+      body.appendChild(tr);
+    });
+    el.replaceChildren(head, body);
+  });
+  dash.draw('rdOpp', (el) => {
+    const d = RD.d(); if (!d) return;
+    const rounds = ['First Round', 'Second Round', 'Sweet 16', 'Elite Eight', 'Final Four', 'Title game'];
+    const cols = rounds.filter((r) => d.opponents[r] && d.opponents[r].length).map((r) => {
+      const c = RD.el('div', 'rd-opp-col'); c.append(RD.el('span', 'rd-kicker', r));
+      d.opponents[r].slice(0, 3).forEach((o) => {
+        const row = RD.el('div', 'rd-team-row'); row.append(RD.logo(o.id, 26), RD.el('b', null, RD.name(o.id)), RD.el('span', null, RD.pct(o.p)));
+        c.appendChild(row);
+      });
+      return c;
+    });
+    const one = RD.el('div', 'rd-opp-col wide'); one.append(RD.el('span', 'rd-kicker', "The 1 seed in Nebraska's region"));
+    const chips = RD.el('div', 'rd-chips');
+    d.regionOne.slice(0, 5).forEach((o) => { const ch = RD.el('span', 'rd-chip'); ch.append(RD.logo(o.id, 22), RD.el('b', null, RD.name(o.id)), RD.el('span', null, RD.pct(o.p))); chips.appendChild(ch); });
+    one.appendChild(chips);
+    el.replaceChildren(...cols, one);
+  });
+  dash.draw('rdPos', {
+    mount(el) { return { svg: d3.select(el).append('svg').attr('role', 'img') }; },
+    update(el, s) {
+      const d = RD.d(); if (!d) return;
+      const data = d3.range(1, 41).map((k) => ({ k, p: d.position[k] || 0 }));
+      const W = Math.max(320, el.clientWidth), H = 220, m = { t: 18, r: 8, b: 40, l: 8 };
+      const x = d3.scaleBand().domain(data.map((q) => q.k)).range([m.l, W - m.r]).padding(0.16);
+      const y = d3.scaleLinear().domain([0, d3.max(data, (q) => q.p) * 1.1 || 1]).range([H - m.b, m.t]);
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('aria-label', 'Chance of each spot on the 1 to 76 seed list, first 40 spots');
+      svg.selectAll('*').remove();
+      for (let l = 0; l < 10; l++) {
+        const x0 = x(l * 4 + 1), x1 = x(l * 4 + 4) + x.bandwidth();
+        svg.append('rect').attr('x', x0 - 2).attr('y', m.t).attr('width', x1 - x0 + 4).attr('height', H - m.b - m.t).attr('fill', l % 2 ? '#f7f8fa' : '#fff');
+        svg.append('text').attr('x', (x0 + x1) / 2).attr('y', H - 8).attr('text-anchor', 'middle').style('font-size', '11.5px').style('fill', '#3d434d').text(`${l + 1} seed`);
+      }
+      const bars = svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (q) => x(q.k)).attr('width', x.bandwidth()).attr('rx', 2)
+        .attr('fill', (q) => (q.k <= 16 ? '#d00000' : '#e8b4ac')).attr('y', H - m.b).attr('height', 0);
+      const go = () => bars.transition().delay((q, i) => i * 12).duration(500).ease(d3.easeCubicOut).attr('y', (q) => y(q.p)).attr('height', (q) => H - m.b - y(q.p));
+      if (s.done || window.matchMedia('(prefers-reduced-motion: reduce)').matches) bars.attr('y', (q) => y(q.p)).attr('height', (q) => H - m.b - y(q.p));
+      else { s.done = true; RD.onView(el, go); }
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).tickValues([1, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40]).tickSize(3)).call((a) => a.select('.domain').attr('stroke', '#000')).selectAll('text').attr('dy', '0.9em').style('font-size', '10.5px');
+    },
+  });
+</script>

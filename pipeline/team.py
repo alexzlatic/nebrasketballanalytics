@@ -309,7 +309,7 @@ def build():
     yale = next((t for t, v in teams.items() if v["name"] == "Yale"), None)
     sims = bracket.run(teams=teams, ids=list(teams) + [NON_DI], nondi=NON_DI, ratings=ratings, n_played=n_played, h=h, sigma=sigma,
                        cap=CAP, finals=finals, future=future, conf_of=conf_of, conf_now=conf_rec, prior_w_at=prior_w_at,
-                       team_id=TEAM_ID, big_ten=big_ten, geo=geo, ivy=conf_of.get(yale))
+                       team_id=TEAM_ID, big_ten=big_ten, geo=geo, ivy=conf_of.get(yale), wins_now=rec[TEAM_ID][0])
     neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"]) and not g.get("tourn")]
     upcoming = []
     for g in sorted(neb_future, key=lambda g: g["date"]):
@@ -381,6 +381,10 @@ def build():
           "regionals": {"dates": "March 25 to 28", "sites": [[bracket.REGIONS[k][0], round(v, 3), k] for k, v in sims["regions"].items() if v >= 0.005]},
           "finalFour": {"city": "Detroit", "p": round(sims["reach"]["Final Four"], 3), "dates": "April 3 and 5"},
           "openingRound": round(sims["opening"], 3), "reach": {k: round(v, 3) for k, v in sims["reach"].items()}}
+    road = {"updated": now.isoformat(timespec="seconds"), "sims": n, **sims["road"]}
+    rpath = os.path.join(os.path.dirname(OUT_FILE), "road.json")
+    with open(rpath, "w") as f:
+        json.dump(road, f, separators=(",", ":"))
     bpath = os.path.join(os.path.dirname(OUT_FILE), "bracket.json")
     try:
         with open(bpath) as f:
