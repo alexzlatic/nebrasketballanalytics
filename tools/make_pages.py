@@ -46,6 +46,8 @@ PAGES = {
                       data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home", "view": "site"}),
     "wab.html": dict(title="Wins above bubble", desc="Nebraska's projected wins above bubble through Selection Sunday, with seed lines, and a game picker that updates the tournament projection.",
                      data={"wab": "data/wab.json"}, params={"picks": ""}, scripts=["assets/season.js"]),
+    "players.html": dict(title="Player WAB", desc="Nebraska's wins above bubble split among its players: what each Husker has been worth, why, and how he ranks nationally.",
+                         data={"players": "data/players.json"}, params={"p": "", "list": "nation"}),
     "bracket.html": dict(title="Projected bracket", desc="The projected NCAA tournament bracket, from thousands of simulated seasons: every region, pod and site, the bubble, and each team's seed and Final Four odds.",
                          data={"proj": "data/projected.json"}, params={"region": ""}),
     "rankings.html": dict(title="Rankings", desc="Every Division I team in our rating, wins above bubble and strength of record, with NCAA tournament odds.",

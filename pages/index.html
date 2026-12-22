@@ -234,7 +234,8 @@
     const a = HM.el('span', 'hm-total'); a.append(HM.el('b', null, HM.sg(n.wab, 1)), HM.el('span', null, `banked, #${n.wabRank}`));
     const b = HM.el('span', 'hm-total proj'); b.append(HM.el('b', null, HM.sg(n.wabProjected, 1)), HM.el('span', null, last ? `projected by ${HM.day(last)}` : 'projected'));
     const link = HM.el('a', 'btn btn-primary', 'Project the season'); link.href = 'wab.html';
-    el.append(a, b, link);
+    const who = HM.el('a', 'btn', 'Who earned it'); who.href = 'players.html';
+    el.append(a, b, link, who);
   });
   dash.draw('hmWab', {
     mount(el) { return { built: false }; },

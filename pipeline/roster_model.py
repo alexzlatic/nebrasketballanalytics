@@ -97,7 +97,7 @@ def compact(api, g):
     vi = (d.get("gameInfo") or {}).get("venue") or {}
     rec = {"id": g["id"], "date": g["date"], "home": H, "away": A, "neutral": g["neutral"], "conf": g["conf"], "hs": g["hs"], "as": g["as"],
            "venue": [(vi.get("address") or {}).get("city"), (vi.get("address") or {}).get("state")],
-           "box": {}, "pl": {}, "zones": {H: {}, A: {}}, "tl": []}
+           "box": {}, "pl": {}, "nm": {}, "zones": {H: {}, A: {}}, "tl": []}
     for t in (d.get("boxscore") or {}).get("teams", []):
         s = {x["name"]: x["displayValue"] for x in t.get("statistics", [])}
         try:
@@ -123,6 +123,7 @@ def compact(api, g):
             num = lambda k: int(v[k]) if str(v.get(k)).lstrip("-").isdigit() else 0
             if num("MIN") <= 0:
                 continue
+            who = a["athlete"]; rec["nm"][who["id"]] = [who.get("displayName") or "", (who.get("position") or {}).get("abbreviation") or ""]
             fg, tp, ft = sp(v.get("FG", "0-0")), sp(v.get("3PT", "0-0")), sp(v.get("FT", "0-0"))
             rows.append([a["athlete"]["id"], num("MIN"), num("PTS"), fg[0], fg[1], tp[0], tp[1], ft[0], ft[1], num("OREB"), num("DREB"),
                          num("AST"), num("TO"), num("STL"), num("BLK"), num("PF"), 1 if a.get("starter") else 0])
@@ -150,7 +151,7 @@ def season_records(api, finals, teams, year, refresh_days=2):
             r = json.loads(line); have[r["id"]] = r
     recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=refresh_days)).isoformat()[:16]
     want = [g for g in finals if g["home"] in teams or g["away"] in teams]
-    todo = [g for g in want if g["id"] not in have or g["date"] >= recent]
+    todo = [g for g in want if g["id"] not in have or g["date"] >= recent or "nm" not in have[g["id"]]]
     if todo:
         with cf.ThreadPoolExecutor(12) as ex:
             for r in ex.map(lambda g: compact(api, g), todo):

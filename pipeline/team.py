@@ -198,7 +198,7 @@ def build():
                 conf_rec[t][0 if w else 1] += 1
     name = lambda t: teams[t]["name"] if t in teams else "Non-D-I"
     # Wins above bubble (WAB) and strength of record (SOR), both from this rating.
-    # WAB: wins minus the wins a bubble team (our #46) would expect against the same schedule.
+    # WAB: wins minus the wins a bubble team (our #50) would expect against the same schedule.
     # SOR here: the same sum against a top-25 team (our #25), ranked. Higher is a better résumé.
     bubble = ratings[ranked[BUBBLE_RANK - 1]] if len(ranked) >= BUBBLE_RANK else 0.0
     top25 = ratings[ranked[24]] if len(ranked) >= 25 else 0.0
@@ -355,6 +355,11 @@ def build():
     with open(os.path.join(os.path.dirname(OUT_FILE), "rankings.json"), "w") as f:
         json.dump({"updated": now.isoformat(timespec="seconds"), "sims": n, "avgPace": round(float(model.avg_pace), 1),
                    "avgEff": round(float(sum(model.f[k][2] for k in RM.COMPS)), 1), "teams": rows}, f, separators=(",", ":"))
+
+    # Player WAB: the team's wins above bubble, player by player
+    import player_wab
+    player_wab.build(records, teams, ratings, wab, bubble, ranked[BUBBLE_RANK - 11:BUBBLE_RANK + 10], sigma, h, NON_DI, TEAM_ID,
+                     lambda t: CONF_NAMES.get(conf_of.get(t), ""), now.isoformat(timespec="seconds"), float(model.avg_pace))
 
     # The projected bracket page
     pj = sims["projected"]
