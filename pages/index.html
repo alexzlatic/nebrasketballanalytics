@@ -99,7 +99,7 @@
     const q = n.quadRecord;
     const tiles = [
       { label: 'Rating', value: HM.sg(n.rating, 1), rank: n.rank, href: 'rankings.html' + HM.hash({ sort: 'rating' }), note: 'points better than average' },
-      { label: 'Wins above bubble', value: HM.sg(n.wab, 1), rank: n.wabRank, href: 'rankings.html' + HM.hash({ sort: 'wab' }) },
+      { label: 'Wins above bubble', value: HM.sg(n.wab, 1), rank: n.wabRank, href: 'wab.html' },
       { label: 'Strength of record', value: '#' + n.sorRank, rank: n.sorRank, href: 'rankings.html' + HM.hash({ sort: 'sor' }), bareRank: true },
       { label: 'Quadrant 1', value: HM.rec(q[1]), href: 'team.html', note: `Q2 ${HM.rec(q[2])}, Q3 ${HM.rec(q[3])}, Q4 ${HM.rec(q[4])}` },
       { label: 'Big Ten title', value: `${Math.round(p.titleProb * 100)}%`, href: 'team.html', note: 'regular-season odds' },

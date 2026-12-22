@@ -9,9 +9,9 @@
 <meta property="og:description" content="Where Nebraska could play in the NCAA tournament, from thousands of simulated seasons: city odds, who's in the way, a rooting guide and likely opponents.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=79385bb2dc">
+<link rel="stylesheet" href="assets/site.css?v=cbac505d49">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
-<script>window.SITE = {"data": {"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, "params": {"city": "", "out": "home"}};</script>
+<script>window.SITE = {"data": {"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, "params": {"city": "", "out": "home", "view": "site"}};</script>
 <script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "road.html", "label": "March", "key": "road"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
 <script src="assets/charts.js?v=bb883ec047"></script>
 </head>
@@ -136,7 +136,7 @@
   // The map, with every city clickable.
   window.rdView = () => {
     const c = dash.params().city, d = RD.d();
-    if (!d || !c) return 'site';
+    if (!d || !c) return dash.params().view === 'region' ? 'region' : 'site';
     const k = d.cities[c] && d.cities[c].kind;
     return k === 'region' ? 'region' : 'site';
   };
@@ -145,10 +145,7 @@
       el.dataset.built = '1';
       [['site', 'First weekend'], ['region', 'Regionals']].forEach(([v, l]) => {
         const b = RD.el('button', null, l); b.type = 'button'; b.dataset.v = v;
-        b.addEventListener('click', () => {
-          const d = RD.d(); if (!d) return;
-          dash.setParams({ city: v === 'site' ? d.homeSite : d.homeRegionCity });
-        });
+        b.addEventListener('click', () => dash.setParams({ city: '', view: v }));
         el.appendChild(b);
       });
     }
@@ -179,7 +176,7 @@
         ff.append('text').attr('x', fx + 14).attr('y', fy - 12).attr('class', 'hm-map-pct').text(`Detroit ${RD.pct(d.cities.Detroit.p)}`);
         ff.append('text').attr('x', fx + 14).attr('y', fy + 3).attr('class', 'hm-map-city').text('Final Four');
       }
-      const view = rdView(); const sel = dash.params().city || d.homeSite;
+      const view = rdView(); const sel = dash.params().city || null;
       s.svg.select('.rd-ff').classed('on', sel === 'Detroit');
       const sites = Object.entries(d.cities).filter(([, v]) => v.kind === view).map(([city, v]) => ({ city, ...v, x: map.sites[city][0], y: map.sites[city][1] }))
         .sort((a, b) => b.p - a.p);
@@ -211,9 +208,36 @@
   });
   dash.draw('rdCity', (el) => {
     const d = RD.d(); if (!d) return;
-    const name = dash.params().city || d.homeSite;
-    const c = d.cities[name]; if (!c) return;
+    const name = dash.params().city;
+    const c = name && d.cities[name];
+    if (!c) {
+      // Overview: every city in this round, most likely first. Tapping one opens its details.
+      const view = rdView();
+      const list = Object.entries(d.cities).filter(([, v]) => v.kind === view).sort((a, b) => b[1].p - a[1].p);
+      const max = Math.max(...list.map(([, v]) => v.p), 0.01);
+      const head = RD.el('div', 'rd-city-head');
+      head.append(RD.el('span', 'rd-kicker', view === 'site' ? 'First and second rounds' : 'Regionals'),
+        RD.el('b', 'rd-city-name', view === 'site' ? 'Where Nebraska starts' : 'Where Nebraska is sent'));
+      const box = RD.el('div', 'rd-ov');
+      list.forEach(([city, v]) => {
+        const row = RD.el('button', 'rd-ov-row'); row.type = 'button';
+        row.setAttribute('aria-label', `${city}${v.region ? ', ' + v.region : ''}: ${RD.pct(v.p)}. Show details.`);
+        const bar = RD.el('span', 'rd-bar'); const f = RD.el('i'); f.style.width = `${(v.p / max) * 100}%`; bar.appendChild(f);
+        row.append(RD.el('b', null, v.region ? `${city}, ${v.region}` : city), bar, RD.el('span', 'rd-ov-p', RD.pct(v.p)));
+        row.addEventListener('click', () => dash.setParams({ city }));
+        box.appendChild(row);
+      });
+      const ff = RD.el('button', 'rd-ov-row rd-ov-ff'); ff.type = 'button';
+      ff.append(RD.el('b', null, 'Detroit, Final Four'), RD.el('span'), RD.el('span', 'rd-ov-p', RD.pct(d.cities.Detroit.p)));
+      ff.addEventListener('click', () => dash.setParams({ city: 'Detroit' }));
+      box.appendChild(ff);
+      el.replaceChildren(head, box, RD.el('p', 'rd-city-txt', 'Tap a city for the seed lines that send Nebraska there and who else holds it.'));
+      return;
+    }
     const kids = [];
+    const back = RD.el('button', 'rd-back', 'All cities'); back.type = 'button';
+    back.addEventListener('click', () => dash.setParams({ city: '', view: c.kind === 'region' ? 'region' : 'site' }));
+    kids.push(back);
     const head = RD.el('div', 'rd-city-head');
     head.append(RD.el('span', 'rd-kicker', c.kind === 'site' ? 'First and second rounds' : c.kind === 'region' ? `${c.region} Regional` : 'Final Four'),
       RD.el('b', 'rd-city-name', name), RD.el('b', 'rd-city-p', RD.pct(c.p)));

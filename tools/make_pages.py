@@ -43,7 +43,7 @@ PAGES = {
     "team.html": dict(title="Team", desc="Nebraska's résumé, quality of wins, projected record, NCAA tournament odds and seed line, and upcoming matchups.",
                       data={"team": "data/team.json", "wab": "data/wab.json"}, params={"game": "", "picks": ""}, scripts=["assets/season.js"]),
     "road.html": dict(title="Road to Detroit", desc="Where Nebraska could play in the NCAA tournament, from thousands of simulated seasons: city odds, who's in the way, a rooting guide and likely opponents.",
-                      data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home"}),
+                      data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home", "view": "site"}),
     "wab.html": dict(title="Wins above bubble", desc="Nebraska's projected wins above bubble through Selection Sunday, with seed lines, and a game picker that updates the tournament projection.",
                      data={"wab": "data/wab.json"}, params={"picks": ""}, scripts=["assets/season.js"]),
     "bracket.html": dict(title="Projected bracket", desc="The projected NCAA tournament bracket, from thousands of simulated seasons: every region, pod and site, the bubble, and each team's seed and Final Four odds.",

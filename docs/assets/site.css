@@ -992,3 +992,14 @@ body:has(.wr-top) .site-main { padding-bottom: 40px; }
 .t-sum-list em.up { color: #1a7f4b; } .t-sum-list em.down { color: var(--scarlet); }
 .hm-col-inner:has(.hm-col-soon) { justify-content: center; align-items: center; text-align: center; }
 .hm-col-soon { color: var(--graphite); }
+
+/* Road to Detroit: city overview */
+.rd-ov { display: flex; flex-direction: column; gap: 2px; }
+.rd-ov-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 46px; align-items: center; gap: 10px; padding: 7px 6px; margin: 0 -6px; border: 0; border-radius: 10px; background: none; font: inherit; font-size: 14.5px; text-align: left; color: var(--ink); cursor: pointer; }
+.rd-ov-row:hover { background: var(--mist); }
+.rd-ov-row b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-ov-p { text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; }
+.rd-ov-ff { margin-top: 6px; border-top: 1px solid var(--hairline); border-radius: 0 0 10px 10px; }
+.rd-back { align-self: flex-start; border: 0; background: none; padding: 0; font: inherit; font-size: 14px; font-weight: 650; color: var(--graphite); cursor: pointer; }
+.rd-back::before { content: "‹ "; }
+.rd-back:hover { color: var(--ink); }
