@@ -703,7 +703,8 @@ td.on .rk-r { color: var(--scarlet); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .wb-seed-bar i { transition: none; } }
 .hm-wab-link { color: inherit; text-decoration: none; }
 .hm-wab-link:hover { color: var(--scarlet); }
-.hm-totals a { text-decoration: none; color: inherit; }
+.hm-totals a:not(.btn) { text-decoration: none; color: inherit; }
+.hm-totals { flex-wrap: wrap; align-items: center; row-gap: 14px; }
 
 /* ------------------------------------------------------------------ Articles */
 .ar-page { max-width: 1000px; margin: 0 auto; }
@@ -989,3 +990,18 @@ body:has(.wr-top) .site-main { padding-bottom: 40px; }
   .bk-tt { grid-template-columns: 22px 96px minmax(0, 1fr) 40px; }
   .bk-region { padding: 14px 12px 6px; }
 }
+
+/* Team page: picked results */
+.t-picknote:not(.on) { display: none; }
+.t-picknote { margin: 0; font-size: 14px; color: var(--ink); background: #fff0ef; border-radius: 10px; padding: 8px 12px; }
+.t-picknote a { color: var(--scarlet); font-weight: 650; }
+.t-quad .t-proj { font-style: normal; font-weight: 700; color: var(--scarlet); margin-left: 4px; font-variant-numeric: tabular-nums; }
+.t-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.t-qtag { justify-self: end; font-size: 12px; font-weight: 750; padding: 2px 8px; border-radius: 999px; color: var(--ink); background: color-mix(in srgb, var(--q) 22%, white); }
+.t-sum-cap { display: block; font-size: 12.5px; font-weight: 650; color: var(--graphite); margin-bottom: 6px; }
+.t-sum-quads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
+.t-sum-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0 0 14px; font-size: 14.5px; }
+.t-sum-list dt { color: var(--graphite); }
+.t-sum-list dd { margin: 0; text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; }
+.t-sum-list em { font-style: normal; font-size: 12px; font-weight: 650; margin-left: 6px; }
+.t-sum-list em.up { color: #1a7f4b; } .t-sum-list em.down { color: var(--scarlet); }

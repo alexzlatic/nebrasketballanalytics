@@ -434,7 +434,8 @@ def build():
           "played": [{"date": r["date"], "opp": r["opp"], "oppId": r["oppId"], "site": r["site"], "us": r["us"], "them": r["them"],
                       "won": r["won"], "wab": r["wab"]} for r in resume],
           "future": [{"date": u["date"], "opp": u["opp"], "oppId": u["oppId"], "site": u["site"], "conf": u["conf"], "winProb": u["winProb"],
-                      "margin": u["margin"], "wabWin": u["wabWin"], "wabLoss": u["wabLoss"], "oppRank": u["oppRank"], "color": u["color"]} for u in upcoming],
+                      "margin": u["margin"], "wabWin": u["wabWin"], "wabLoss": u["wabLoss"], "oppRank": u["oppRank"], "color": u["color"],
+                      "quad": quadrant(u["oppRank"], u["site"])} for u in upcoming],
           "map": wm, "homeSite": sims["road"]["homeSite"]}
     with open(os.path.join(os.path.dirname(OUT_FILE), "wab.json"), "w") as f:
         json.dump(wp, f, separators=(",", ":"))

@@ -24,9 +24,30 @@
   <section class="a-card" id="bracket-card" data-chapter="Bracket outlook">
     <h2>Bracket outlook</h2>
     <p class="a-sub">Every remaining game is simulated, conference tournaments included, with ratings reacting to each result. Each simulated season then picks a 76-team field and seeds it on a blend of predictive rank, wins above bubble and strength of record. A fan model, not the committee.</p>
+    <p class="t-picknote" data-draw="pickNote" aria-live="polite"></p>
     <div class="t-quads" data-draw="reach"></div>
     <div class="t-gauges" data-draw="gauges"></div>
     <div class="t-seeds" data-draw="seeds" role="list" aria-label="Chance of each seed line"></div>
+    <div class="t-links"><a class="btn" href="bracket.html">Projected bracket</a><a class="btn" href="road.html">Every city Nebraska could play in</a></div>
+  </section>
+
+  <section class="a-card" id="picker" data-chapter="Pick the results" aria-labelledby="t-pick-title">
+    <div class="rd-head">
+      <h2 id="t-pick-title">Pick the rest of the season</h2>
+      <div class="wb-quick">
+        <button type="button" class="btn" data-quick="fav">Pick the favorites</button>
+        <button type="button" class="btn" data-quick="win">Win out</button>
+        <button type="button" class="btn" data-quick="clear">Clear</button>
+      </div>
+    </div>
+    <p class="a-sub">Set any game to a win or a loss; games left open are simulated. Quality of wins and the bracket outlook above update with your picks.</p>
+    <div class="wb-grid">
+      <div class="wb-games" data-draw="tGames" role="list"></div>
+      <aside class="wb-proj t-pick-sum" aria-labelledby="t-sum-title">
+        <h3 id="t-sum-title">With your picks</h3>
+        <div data-draw="tPickSum" aria-live="polite"></div>
+      </aside>
+    </div>
   </section>
 
   <section class="a-card" id="race-card" data-chapter="Big Ten race">
@@ -79,15 +100,27 @@
   dash.draw('tRankLab', (el) => { const t = window.T(); el.textContent = t ? `Rating rank of ${t.nebraska.of}` : 'Rating rank'; });
   dash.draw('tRating', (el) => { const t = window.T(); if (!t) return; window.tCount(el, t.nebraska.rating, (v) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1)); });
 
+  // Picked results (shared with the WAB page through the link): null when nothing is picked.
+  window.TP = {
+    w: () => { const x = dash.data('wab'); return x.status === 'ok' && x.meta ? x.meta : null; },
+    picks: () => { const w = TP.w(); return w ? Season.parse(w, dash.params().picks || '') : []; },
+    count: () => TP.picks().filter(Boolean).length,
+    res: () => { const w = TP.w(); if (!w || !TP.count()) return null; return Season.run(w, TP.picks()); },
+    rec: (r) => `${Math.round(r[0])}–${Math.round(r[1])}`,
+  };
   dash.draw('quads', (el) => {
     const t = window.T(); if (!t) return;
+    const res = TP.res(), w = TP.w();
+    const proj = res ? Season.quads(w, t.nebraska.quadRecord, res) : null;
     el.replaceChildren(...[1, 2, 3, 4].map((q) => {
       const r = t.nebraska.quadRecord[q] || [0, 0];
       const d = document.createElement('div'); d.className = 't-quad';
       const sw = document.createElement('i'); sw.style.background = window.tQuadColor[q - 1];
       const a = document.createElement('b'); a.textContent = `Q${q}`;
       const b = document.createElement('span'); b.textContent = window.tRec(r);
-      d.append(sw, a, b); return d;
+      d.append(sw, a, b);
+      if (proj) { const p = document.createElement('em'); p.className = 't-proj'; p.textContent = `→ ${TP.rec(proj[q])}`; p.title = 'Projected final record with your picks'; d.appendChild(p); }
+      return d;
     }));
   });
 
@@ -181,10 +214,16 @@
 
   dash.draw('gauges', (el) => {
     const t = window.T(); if (!t) return;
-    const sd = t.projection.seedDist;
-    const top4 = [1, 2, 3, 4].reduce((a, k) => a + (sd[k] || 0), 0);
-    const items = [['NCAA bid', t.projection.bidProb], ['Top-4 seed', top4], ['Big Ten title', t.projection.titleProb]];
-    if (el.dataset.built) return;
+    const sd = t.projection.seedDist; const res = TP.res();
+    const top4 = res ? res.proj.seed1_4 : [1, 2, 3, 4].reduce((a, k) => a + (sd[k] || 0), 0);
+    const items = [['NCAA bid', res ? res.proj.bid : t.projection.bidProb], ['Top-4 seed', top4], ['Big Ten title', t.projection.titleProb]];
+    if (el.dataset.built) {
+      // picks changed: move each gauge to its new value
+      el.querySelectorAll('.t-gauge').forEach((g, k) => g._set && g._set(items[k][1]));
+      const lab = el.querySelectorAll('.t-gauge > span')[2];
+      if (lab) lab.textContent = res ? 'Big Ten title (without picks)' : 'Big Ten title';
+      return;
+    }
     el.dataset.built = '1';
     items.forEach(([label, p]) => {
       const d = document.createElement('div'); d.className = 't-gauge';
@@ -206,22 +245,113 @@
         arc.transition().duration(1200).ease(d3.easeCubicOut).attr('stroke-dashoffset', C * (1 - p));
         num.transition().duration(1200).ease(d3.easeCubicOut).tween('text', function () { const i = d3.interpolateNumber(0, p * 100); return (k) => this.textContent = pct(i(k)); });
       };
-      if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.4 }); io.observe(d); } else go();
+      let shown = 0;
+      d._set = (v) => {
+        const pct = (x) => (x >= 99.5 && x < 100 ? '>99%' : `${Math.round(x)}%`);
+        num.style('font-size', v >= 0.995 ? '20px' : null);
+        d.setAttribute('aria-label', `${label}: ${Math.round(v * 100)}%`);
+        if (window.tReduce()) { arc.attr('stroke-dashoffset', C * (1 - v)); num.text(pct(v * 100)); shown = v; return; }
+        const from = shown; shown = v;
+        arc.transition().duration(600).ease(d3.easeCubicOut).attr('stroke-dashoffset', C * (1 - v));
+        num.transition().duration(600).ease(d3.easeCubicOut).tween('text', function () { const i = d3.interpolateNumber(from * 100, v * 100); return (k) => this.textContent = pct(i(k)); });
+      };
+      const first = () => { go(); shown = p; };
+      if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); first(); } }, { threshold: 0.4 }); io.observe(d); } else first();
     });
   });
 
   dash.draw('reach', (el) => {
     const t = window.T(); if (!t || !t.projection.reach) return;
-    const r = t.projection.reach;
+    const res = TP.res();
+    const r = res ? { 'Sweet 16': res.proj.s16, 'Elite Eight': res.proj.e8, 'Final Four': res.proj.f4, 'Champion': res.proj.champ } : t.projection.reach;
     el.replaceChildren(...[['Sweet 16', 'Sweet 16'], ['Elite Eight', 'Elite Eight'], ['Final Four', 'Final Four'], ['Champion', 'Title']].map(([k, l]) => {
       const d = document.createElement('div'); d.className = 't-quad';
       const a = document.createElement('b'); a.textContent = l; const b = document.createElement('span'); b.textContent = `${Math.round((r[k] || 0) * 100)}%`;
       d.append(a, b); return d;
     }));
   });
+  dash.draw('pickNote', (el) => {
+    const n = TP.count(), w = TP.w(); el.replaceChildren(); if (!w) return;
+    el.classList.toggle('on', n > 0);
+    if (!n) return;
+    el.append(`With your picks: ${n} of ${w.future.length} games set, the rest simulated. `);
+    const a = document.createElement('a'); a.href = '#'; a.textContent = 'Clear picks';
+    a.addEventListener('click', (e) => { e.preventDefault(); dash.setParams({ picks: '' }); });
+    el.appendChild(a);
+  });
+
+  dash.draw('tGames', (el) => {
+    const w = TP.w(); if (!w) return;
+    const picks = TP.picks();
+    const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const day = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      w.future.forEach((g, i) => {
+        const row = E('div', 'wb-game'); row.setAttribute('role', 'listitem');
+        const who = E('div', 'wb-who');
+        const logo = E('span', 'rd-logo'); logo.style.width = logo.style.height = '28px';
+        const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.width = img.height = 28; img.src = `https://a.espncdn.com/i/teamlogos/ncaa/500/${g.oppId}.png`;
+        img.onerror = () => { logo.classList.add('fallback'); logo.style.background = g.color || '#8a919c'; logo.textContent = g.opp.slice(0, 3).toUpperCase(); img.remove(); };
+        logo.appendChild(img);
+        const txt = E('span', 'wb-who-txt');
+        txt.append(E('b', null, `${g.site === 'Away' ? 'at ' : g.site === 'Neutral' ? 'vs ' : ''}${g.opp}`), E('span', null, `${day(g.date)}, ${Math.round(g.winProb * 100)}% to win`));
+        who.append(logo, txt);
+        const seg = E('div', 'wb-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `Result against ${g.opp}`);
+        [['W', 'W', 'Win'], ['', '?', 'Simulate'], ['L', 'L', 'Loss']].forEach(([v, lab, aria]) => {
+          const b = E('button', 'wb-opt' + (v === 'W' ? ' w' : v === 'L' ? ' l' : ''), lab); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', aria);
+          b.addEventListener('click', () => { const cur = TP.picks(); cur[i] = v || null; dash.setParams({ picks: Season.encode(cur) }); });
+          seg.appendChild(b);
+        });
+        const q = E('span', 'wb-val t-qtag', `Q${g.quad}`); q.style.setProperty('--q', window.tQuadColor[g.quad - 1]);
+        row.append(who, seg, q);
+        el.appendChild(row);
+      });
+    }
+    [...el.children].forEach((row, i) => {
+      const p = picks[i];
+      row.classList.toggle('picked', !!p);
+      row.querySelectorAll('.wb-opt').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v || null) === (p || null))));
+    });
+  });
+  document.querySelectorAll('#picker [data-quick]').forEach((b) => b.addEventListener('click', () => {
+    const w = TP.w(); if (!w) return; const k = b.dataset.quick;
+    dash.setParams({ picks: k === 'clear' ? '' : w.future.map((g) => (k === 'win' ? 'W' : g.winProb >= 0.5 ? 'W' : 'L')).join('') });
+  }));
+
+  dash.draw('tPickSum', (el) => {
+    const t = window.T(), w = TP.w(); if (!t || !w) return;
+    const res = Season.run(w, TP.picks()), base = Season.base(w);
+    const quads = Season.quads(w, t.nebraska.quadRecord, res);
+    const seeds = Object.entries(res.proj.seeds).filter(([k]) => k !== 'out').sort((a, b) => b[1] - a[1]);
+    const E = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const pct = (p) => (p >= 0.995 && p < 1 ? '>99%' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`);
+    const rows = [
+      ['Most likely seed', seeds.length ? `${seeds[0][0]} (${pct(seeds[0][1])})` : 'Out', null],
+      ['Top-4 seed', pct(res.proj.seed1_4), res.proj.seed1_4 - base.proj.seed1_4],
+      ['NCAA bid', pct(res.proj.bid), res.proj.bid - base.proj.bid],
+      ['Sweet 16', pct(res.proj.s16), res.proj.s16 - base.proj.s16],
+      ['Final WAB', `${res.final.p50 >= 0 ? '+' : '−'}${Math.abs(res.final.p50).toFixed(1)}`, null],
+    ];
+    el.replaceChildren();
+    const qd = E('div', 't-sum-quads');
+    [1, 2, 3, 4].forEach((q) => { const c = E('div', 't-quad'); const sw = E('i'); sw.style.background = window.tQuadColor[q - 1]; c.append(sw, E('b', null, `Q${q}`), E('span', null, TP.rec(quads[q]))); qd.appendChild(c); });
+    el.append(E('span', 't-sum-cap', 'Projected final quad records'), qd);
+    const list = E('dl', 't-sum-list');
+    rows.forEach(([k, v, dlt]) => {
+      const dt = E('dt', null, k), dd = E('dd', null, v);
+      if (dlt != null && Math.abs(dlt) >= 0.005) { const em = E('em', dlt > 0 ? 'up' : 'down', `${dlt > 0 ? '+' : '−'}${Math.round(Math.abs(dlt) * 100)}`); dd.appendChild(em); }
+      list.append(dt, dd);
+    });
+    el.appendChild(list);
+    const a = E('a', 'btn', 'See it on the WAB path'); a.href = 'wab.html' + (dash.params().picks ? '#' + encodeURIComponent(JSON.stringify({ picks: dash.params().picks })) : '');
+    el.appendChild(a);
+  });
+
   dash.draw('seeds', (el) => {
     const t = window.T(); if (!t) return;
-    const sd = t.projection.seedDist;
+    const res = TP.res();
+    const sd = res ? res.proj.seeds : t.projection.seedDist;
     const lines = d3.range(1, 13).map((k) => [String(k), sd[k] || 0]).concat([['out', sd.out || 0]]);
     const best = lines.reduce((a, b) => (b[1] > a[1] ? b : a));
     el.replaceChildren(...lines.map(([k, p], i) => {

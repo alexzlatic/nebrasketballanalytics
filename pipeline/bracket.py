@@ -715,7 +715,8 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
         bw = float(phi(np.array([(bub - r0[o] + adj) / sigma]))[0])
         fw += (w if mine_home else ~w).astype(float) - bw
     step = 0.25
-    keys_out = {"seed1_4": protected, "home": neb_site == home_site, "s16": neb_best >= 3, "f4": neb_best >= 5, "bid": neb_line > 0}
+    keys_out = {"seed1_4": protected, "home": neb_site == home_site, "s16": neb_best >= 3, "e8": neb_best >= 4, "f4": neb_best >= 5,
+                "champ": neb_best >= 7, "bid": neb_line > 0}
     bins = np.round(fw / step).astype(int)
     table = []
     for k in range(bins.min(), bins.max() + 1):
