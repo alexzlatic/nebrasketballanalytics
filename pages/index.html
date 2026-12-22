@@ -1,60 +1,442 @@
-<section class="hero" id="hero" data-chapter="Season replay">
-  <h1 class="hero-title">Every Husker shot, mapped.</h1>
-  <p class="hero-sub">Nebraska men's basketball, rebuilt from every play. Updated after each game.</p>
-
-  <div class="court-wrap" id="court-wrap">
-    <div data-draw="court" data-source="shots" id="court"></div>
-    <div class="legend-inline" aria-hidden="true"><span><i class="dot-made"></i>Made</span><span><i class="dot-miss"></i>Missed</span></div>
-    <div class="hero-actions">
-      <button type="button" class="btn" id="replay">Replay the season</button>
-      <a class="btn btn-primary" href="shots.html">Open the shot map</a>
-    </div>
+<section class="hm-hero" id="season" data-chapter="Season">
+  <div class="hm-record">
+    <span class="hm-eyebrow" data-draw="hmSeason">Nebraska men's basketball</span>
+    <h1 class="hm-big" data-draw="hmRecord">—</h1>
+    <span class="hm-conf" data-draw="hmConf">&nbsp;</span>
   </div>
+  <div class="hm-rail" data-draw="hmRail" aria-label="Key numbers"></div>
 </section>
 
-<p class="season" id="season">
-  <b data-draw="record">—</b>. Scoring <b data-draw="offPPP">—</b> per possession, allowing <b data-draw="defPPP">—</b>. Latest: <b data-draw="last">—</b> <span data-draw="lastLabel"></span>.
-</p>
+<div class="hm-grid">
+  <article class="hm-column" id="column" data-chapter="Column" aria-labelledby="col-title">
+    <div class="hm-col-top"><span>The column</span><span data-col="date"></span></div>
+    <h2 class="hm-col-title" id="col-title" data-col="title">&nbsp;</h2>
+    <p class="hm-col-dek" data-col="summary"></p>
+    <span class="hm-col-by" data-col="author"></span>
+    <div class="hm-col-body" data-col="body"></div>
+    <button type="button" class="btn hm-col-more" data-col="more" hidden aria-expanded="false">Keep reading</button>
+  </article>
+  <section class="hm-map-card" id="map" data-chapter="Road to Detroit" aria-labelledby="map-title">
+    <div class="hm-map-head"><h2 class="hm-h2 small" id="map-title">Road to Detroit</h2><span class="hm-note" data-draw="hmMapNote"></span></div>
+    <div data-draw="hmMap"></div>
+  </section>
+</div>
 
-<nav class="explore" id="explore" aria-label="Explore" data-chapter="Explore">
-  <a href="team.html"><h2>Team</h2><p>Résumé, projections, bracket odds, next matchups.</p></a>
-  <a href="onoff.html"><h2>Lineups</h2><p>Points per possession with each Husker on the floor.</p></a>
-  <a href="shots.html"><h2>Shots</h2><p>Shot maps by lineup, and who assists whom.</p></a>
-  <a href="quality.html"><h2>Quality</h2><p>Good looks vs. good shooting.</p></a>
-  <a href="winprob.html"><h2>Win %</h2><p>How the odds moved, and who moved them.</p></a>
-</nav>
+<section class="hm-section" id="wab" data-chapter="Wins above bubble" aria-labelledby="wab-title">
+  <div class="hm-head">
+    <div><h2 class="hm-h2" id="wab-title">Wins above bubble, game by game</h2><p class="hm-sub">What each result is worth against a team on the bubble. Tap a game.</p></div>
+    <div class="hm-totals" data-draw="hmWabTotals"></div>
+  </div>
+  <div class="hm-legend" aria-hidden="true"><span><i class="lg-actual"></i>Actual result</span><span><i class="lg-proj"></i>Projected value</span><span><i class="lg-range"></i>Range from a loss to a win</span></div>
+  <div class="hm-wab-scroll"><div class="hm-wab" data-draw="hmWab"></div></div>
+  <div class="hm-wab-detail" data-draw="hmWabDetail" aria-live="polite"></div>
+</section>
+
+<section class="hm-section" id="shots" data-chapter="Every shot" aria-labelledby="shots-title">
+  <div class="hm-head">
+    <h2 class="hm-h2" id="shots-title">Every Husker shot</h2>
+    <div class="hero-actions hm-actions"><button type="button" class="btn" id="replay">Replay the season</button><a class="btn" href="shots.html">Open the shot map</a></div>
+  </div>
+  <div class="hm-shots" id="hm-shots">
+    <div class="hm-cards hm-cards-l" data-side="l"></div>
+    <div class="hm-court">
+      <div data-draw="court" data-source="shots" id="court"></div>
+      <div class="legend-inline" aria-hidden="true"><span><i class="dot-made"></i>Made</span><span><i class="dot-miss"></i>Missed</span></div>
+    </div>
+    <div class="hm-cards hm-cards-r" data-side="r"></div>
+    <svg class="hm-links" aria-hidden="true"></svg>
+  </div>
+  <div data-draw="hmLeaders"></div>
+</section>
+
+<div class="hm-grid" id="schedule" data-chapter="Schedule">
+  <section class="hm-list-card" aria-labelledby="recent-title">
+    <h2 class="hm-h2 small" id="recent-title">Recent</h2>
+    <div data-draw="hmRecent"></div>
+  </section>
+  <section class="hm-list-card" aria-labelledby="up-title">
+    <h2 class="hm-h2 small" id="up-title">Upcoming</h2>
+    <div data-draw="hmUpcoming"></div>
+  </section>
+</div>
 
 <script>
-  // Season totals: five players are on the floor for every play, so team totals are player sums divided by 5.
-  dash.calc('team', {
-    inputs: ['stints'],
-    fn: (stints) => {
-      const poss = (r, s) => r[s + ' FGA'] - r[s + ' ORB'] + r[s + ' TO'] + 0.475 * r[s + ' FTA'];
-      const t = { pf: 0, pa: 0, op: 0, dp: 0 };
-      stints.forEach((r) => { t.pf += r['NEB pts'] / 5; t.pa += r['Opp pts'] / 5; t.op += poss(r, 'Off') / 5; t.dp += poss(r, 'Def') / 5; });
-      return { off: t.op ? t.pf / t.op : null, def: t.dp ? t.pa / t.dp : null };
+  window.HM = {
+    team: () => { const d = dash.data('team'); return d.status === 'ok' && d.meta ? d.meta : null; },
+    home: () => { const d = dash.data('home'); return d.status === 'ok' && d.meta ? d.meta : null; },
+    reduce: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    day: (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }),
+    rec: (r) => (r ? `${r[0]}–${r[1]}` : '—'),
+    sg: (v, d = 2) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d),
+    ord: (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th'),
+    hash: (o) => '#' + encodeURIComponent(JSON.stringify(o)),
+    el: (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    // Runs fn once, the first time el scrolls into view.
+    onView: (el, fn, threshold = 0.25) => {
+      if (window.HM.reduce() || !('IntersectionObserver' in window)) { fn(); return; }
+      const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); fn(); } }, { threshold });
+      io.observe(el);
     },
+  };
+</script>
+
+<script>
+  // Header: the record and the key numbers.
+  dash.draw('hmRecord', (el) => { const t = HM.team(); if (t) el.textContent = HM.rec(t.nebraska.record); });
+  dash.draw('hmSeason', (el) => {
+    const t = HM.team(); if (!t || !t.resume.length) return;
+    const y = new Date(t.resume[0].date).getFullYear();
+    el.textContent = `Nebraska men's basketball, ${y}–${String(y + 1).slice(2)}`;
   });
-  const games = () => { const m = dash.data('meta'); return m.status === 'ok' && m.data && m.data.games ? m.data.games : []; };
-  dash.draw('record', (el) => {
-    const g = games();
-    if (!g.length) { el.textContent = '—'; return; }
-    const w = g.filter((x) => x.Result.startsWith('W')).length;
-    el.textContent = `${w}–${g.length - w}`;
+  dash.draw('hmConf', (el) => {
+    const t = HM.team(); if (!t) return;
+    const at = t.bigTen.findIndex((r) => r.id === '158');
+    el.replaceChildren(document.createTextNode('Big Ten '), HM.el('b', null, HM.rec(t.nebraska.confRecord)),
+      document.createTextNode(at >= 0 ? `, ${HM.ord(at + 1)} in projected standings` : ''));
   });
-  dash.draw('offPPP', (el) => { const t = dash.data('team'); el.textContent = t.status === 'ok' && t.data.off != null ? t.data.off.toFixed(2) : '—'; });
-  dash.draw('defPPP', (el) => { const t = dash.data('team'); el.textContent = t.status === 'ok' && t.data.def != null ? t.data.def.toFixed(2) : '—'; });
-  dash.draw('last', (el) => { const g = games(); el.textContent = g.length ? g[g.length - 1].Result.replace('-', '–').replace(' ', '\u00a0') : '—'; });
-  dash.draw('lastLabel', (el) => {
-    const g = games();
-    if (!g.length) { el.textContent = ''; return; }
-    const x = g[g.length - 1];
-    el.textContent = `${x.Site === 'Away' ? 'at' : 'vs'} ${x.Opponent} on ${d3.timeFormat('%b %-d')(new Date(x.Date))}`;
+  dash.draw('hmRail', (el) => {
+    const t = HM.team(); if (!t || el.dataset.built) return;
+    el.dataset.built = '1';
+    const n = t.nebraska, p = t.projection, of = n.of;
+    const sd = p.seedDist; const seeds = Object.keys(sd).filter((k) => k !== 'out');
+    const seed = seeds.reduce((a, b) => (sd[b] > sd[a] ? b : a), seeds[0]);
+    const q = n.quadRecord;
+    const tiles = [
+      { label: 'Rating', value: HM.sg(n.rating, 1), rank: n.rank, href: 'team.html', note: 'points better than average' },
+      { label: 'Wins above bubble', value: HM.sg(n.wab, 1), rank: n.wabRank, href: '#wab' },
+      { label: 'Strength of record', value: '#' + n.sorRank, rank: n.sorRank, href: 'team.html', bareRank: true },
+      { label: 'Quadrant 1', value: HM.rec(q[1]), href: 'team.html', note: `Q2 ${HM.rec(q[2])}, Q3 ${HM.rec(q[3])}, Q4 ${HM.rec(q[4])}` },
+      { label: 'Big Ten title', value: `${Math.round(p.titleProb * 100)}%`, href: 'team.html', note: 'regular-season odds' },
+      { label: 'Projected seed', value: seed, href: 'team.html', note: `${Math.round(p.bidProb * 100)}% to make the field`, dark: true },
+    ];
+    tiles.forEach((d, i) => {
+      const a = HM.el('a', 'hm-tile' + (d.dark ? ' dark' : '')); a.href = d.href; a.style.setProperty('--i', i);
+      a.append(HM.el('span', 'hm-tile-lab', d.label), HM.el('span', 'hm-tile-num', d.value));
+      if (d.rank) {
+        const row = HM.el('span', 'hm-rank');
+        row.append(HM.el('b', d.bareRank ? 'plain' : null, d.bareRank ? `of ${of}` : '#' + d.rank));
+        const bar = HM.el('i', 'hm-rank-bar'); bar.style.setProperty('--at', `${(100 * (d.rank - 1)) / (of - 1)}%`);
+        row.append(bar); a.append(row);
+        a.setAttribute('aria-label', `${d.label}: ${d.value}, ranked ${d.rank} of ${of}`);
+      } else a.append(HM.el('span', 'hm-tile-note', d.note));
+      el.appendChild(a);
+    });
+    requestAnimationFrame(() => el.classList.add('in'));
   });
 </script>
 
 <script>
-  // The hero: every Nebraska shot of the season landing on a half-court, game by game.
+  // The column: written in column.md at the root of the site, so it can be edited without touching code.
+  (() => {
+    const q = (k) => document.querySelector(`[data-col="${k}"]`);
+    const set = (k, v) => { const e = q(k); if (e) { e.textContent = v || ''; e.hidden = !v; } };
+    fetch('column.md', { cache: 'no-cache' }).then((r) => (r.ok ? r.text() : Promise.reject(r.status))).then((txt) => {
+      const m = txt.match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);
+      const fm = {}; let body = txt;
+      if (m) { m[1].split('\n').forEach((l) => { const i = l.indexOf(':'); if (i > 0) fm[l.slice(0, i).trim()] = l.slice(i + 1).trim(); }); body = m[2]; }
+      const draft = String(fm.draft).toLowerCase() === 'true';
+      set('title', fm.title || 'The column');
+      set('summary', fm.summary);
+      set('author', !draft && fm.author ? 'By ' + fm.author : '');
+      set('date', !draft && fm.date ? new Date(fm.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
+      const box = q('body'); box.replaceChildren();
+      if (draft) { box.hidden = true; return; }
+      const paras = body.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+      paras.forEach((p, i) => {
+        const h = /^#{1,3}\s+/.test(p);
+        const e = HM.el(h ? 'h3' : 'p', i >= 2 ? 'more' : null, p.replace(/^#{1,3}\s+/, '').replace(/\s*\n\s*/g, ' '));
+        box.appendChild(e);
+      });
+      const more = q('more');
+      if (paras.length > 2) {
+        more.hidden = false;
+        more.addEventListener('click', () => {
+          const open = box.classList.toggle('open');
+          more.setAttribute('aria-expanded', String(open)); more.textContent = open ? 'Show less' : 'Keep reading';
+        });
+      }
+    }).catch(() => { set('title', 'The column'); set('summary', 'Coming soon.'); });
+  })();
+</script>
+
+<script>
+  // Map: where Nebraska is likely to play in March.
+  dash.draw('hmMapNote', (el) => { const b = dash.data('bracket'); el.textContent = b.status === 'ok' && b.meta.sample ? 'Sample odds until the bracket model is in' : ''; });
+  dash.draw('hmMap', {
+    mount(el) {
+      const bar = d3.select(el).append('div').attr('class', 'hm-map-bar');
+      const seg = bar.append('div').attr('class', 'a-seg').attr('role', 'group').attr('aria-label', 'Round');
+      const cap = bar.append('span').attr('class', 'hm-note');
+      const svg = d3.select(el).append('svg').attr('class', 'hm-map').attr('role', 'img');
+      return { seg, cap, svg, view: 'firstWeekend', built: false };
+    },
+    update(el, s) {
+      const m = dash.data('usmap'), b = dash.data('bracket');
+      if (m.status !== 'ok' || b.status !== 'ok') return;
+      const map = m.meta, br = b.meta;
+      if (!s.built) {
+        s.built = true;
+        s.svg.attr('viewBox', map.viewBox.join(' '));
+        s.svg.append('path').attr('d', map.outline).attr('fill', '#f4f6f8').attr('stroke', '#cfd5dc').attr('stroke-width', 1.2).attr('stroke-linejoin', 'round');
+        s.svg.append('path').attr('d', map.borders).attr('fill', 'none').attr('stroke', '#fff').attr('stroke-width', 1.4);
+        s.g = s.svg.append('g');
+        const [hx, hy] = map.sites[map.home];
+        const home = s.svg.append('g').attr('aria-hidden', 'true');
+        home.append('path').attr('d', `M${hx - 39} ${hy}h33`).attr('stroke', '#000');
+        home.append('circle').attr('cx', hx).attr('cy', hy).attr('r', 4.5).attr('fill', '#fff').attr('stroke', '#000').attr('stroke-width', 2);
+        home.append('text').attr('x', hx - 43).attr('y', hy + 4).attr('text-anchor', 'end').attr('class', 'hm-map-home').text(map.home);
+        const ff = br.finalFour, [fx, fy] = map.sites[ff.city];
+        const star = s.svg.append('g').attr('class', 'hm-map-ff');
+        star.append('path').attr('d', `M${fx} ${fy - 12}l3.5 7.2 7.9 1.1-5.7 5.6 1.3 7.9-7-3.7-7 3.7 1.3-7.9-5.7-5.6 7.9-1.1z`);
+        star.append('text').attr('x', fx + 14).attr('y', fy - 12).attr('class', 'hm-map-pct').text(`${ff.city} ${Math.round(ff.p * 100)}%`);
+        star.append('text').attr('x', fx + 14).attr('y', fy + 3).attr('class', 'hm-map-city').text('Final Four');
+        [['firstWeekend', 'First weekend'], ['regionals', 'Regionals']].forEach(([k, label]) => {
+          s.seg.append('button').attr('type', 'button').attr('data-v', k).text(label).on('click', () => { s.view = k; dash.draw('hmMap'); });
+        });
+      }
+      s.seg.selectAll('button').attr('aria-pressed', function () { return String(this.dataset.v === s.view); });
+      const round = br[s.view];
+      s.cap.text(`${s.view === 'firstWeekend' ? 'First and second round sites' : 'Regional sites'}, ${round.dates}`);
+      const sites = round.sites.map((d, i) => { const [x, y] = map.sites[d[0]]; return { city: d[0], p: d[1], region: d[2], x, y, i }; });
+      s.svg.attr('aria-label', `Map of likely ${s.view === 'firstWeekend' ? 'first-weekend' : 'regional'} sites: ` + sites.slice(0, 4).map((d) => `${d.city} ${Math.round(d.p * 100)}%`).join(', '));
+      const R = (p) => 6 + 40 * Math.sqrt(p);
+      const t = s.g.transition().duration(HM.reduce() ? 0 : 650).ease(d3.easeBackOut.overshoot(1.4));
+      const node = s.g.selectAll('g.site').data(sites, (d) => d.city).join(
+        (enter) => {
+          const g = enter.append('g').attr('class', 'site').attr('transform', (d) => `translate(${d.x},${d.y})`);
+          g.append('circle').attr('class', 'pulse');
+          g.append('circle').attr('class', 'dot').attr('r', 0).attr('stroke', '#fff').attr('stroke-width', 2);
+          g.append('text').attr('class', 'hm-map-pct');
+          g.append('text').attr('class', 'hm-map-city');
+          return g;
+        },
+        (update) => update,
+        (exit) => exit.call((x) => x.select('.dot').transition(t).attr('r', 0)).transition(t).style('opacity', 0).remove());
+      node.style('opacity', 1);
+      node.select('.dot').attr('fill', (d) => (d.i === 0 ? '#d00000' : '#4f6d8f')).attr('fill-opacity', (d) => (d.i === 0 ? 0.92 : 0.55)).transition(t).attr('r', (d) => R(d.p));
+      node.select('.pulse').attr('r', (d) => R(d.p)).attr('fill', '#d00000').style('display', (d) => (d.i === 0 && !HM.reduce() ? null : 'none'));
+      const right = (d) => d.x < 800;
+      node.select('.hm-map-pct').attr('x', (d) => (right(d) ? R(d.p) + 6 : -R(d.p) - 6)).attr('y', -1).attr('text-anchor', (d) => (right(d) ? 'start' : 'end')).text((d) => `${Math.round(d.p * 100)}%`);
+      node.select('.hm-map-city').attr('x', (d) => (right(d) ? R(d.p) + 6 : -R(d.p) - 6)).attr('y', 14).attr('text-anchor', (d) => (right(d) ? 'start' : 'end')).text((d) => (d.region ? `${d.city}, ${d.region}` : d.city));
+    },
+  });
+</script>
+
+<script>
+  // Wins above bubble for every game: what was banked, and what each game left is worth.
+  window.hmWabGames = () => {
+    const t = HM.team(), h = HM.home(); if (!t) return [];
+    const ids = new Map((h ? h.games : []).map((g) => [g.date, g.game]));
+    const past = t.resume.map((r) => ({ past: true, key: r.date, date: r.date, opp: r.opp, site: r.site, us: r.us, them: r.them, won: r.won, v: r.wab, game: ids.get(r.date) }));
+    const fut = t.upcoming.map((u) => ({ past: false, key: u.date, date: u.date, opp: u.opp, site: u.site, p: u.winProb, v: u.wab, hi: u.wabWin, lo: u.wabLoss, rank: u.oppRank }));
+    return past.concat(fut);
+  };
+  dash.draw('hmWabTotals', (el) => {
+    const t = HM.team(); if (!t) return;
+    const n = t.nebraska; const last = t.upcoming.length ? t.upcoming[t.upcoming.length - 1].date : null;
+    el.replaceChildren();
+    const a = HM.el('span', 'hm-total'); a.append(HM.el('b', null, HM.sg(n.wab, 1)), HM.el('span', null, `banked, #${n.wabRank}`));
+    const b = HM.el('span', 'hm-total proj'); b.append(HM.el('b', null, HM.sg(n.wabProjected, 1)), HM.el('span', null, last ? `projected by ${HM.day(last)}` : 'projected'));
+    el.append(a, b);
+  });
+  dash.draw('hmWab', {
+    mount(el) { return { built: false }; },
+    update(el, s) {
+      const games = window.hmWabGames(); if (!games.length || s.built) return;
+      s.built = true;
+      const Y0 = 120, K = 100;
+      const cut = games.findIndex((g) => !g.past);
+      el.style.setProperty('--n', games.length);
+      el.append(HM.el('i', 'hm-zero'), HM.el('span', 'hm-axis top', '+1'), HM.el('span', 'hm-axis bot', '−1'));
+      if (cut > 0) {
+        const f = HM.el('div', 'hm-future'); f.style.left = `${(100 * cut) / games.length}%`;
+        f.append(HM.el('span', null, 'Projected from here')); el.appendChild(f);
+      }
+      games.forEach((g, i) => {
+        const b = HM.el('button', 'hm-node' + (g.past ? ' past' : ' fut') + (g.v < 0 ? ' neg' : ''));
+        b.type = 'button'; b.dataset.key = g.key; b.style.setProperty('--d', `${i * 28}ms`);
+        b.setAttribute('aria-pressed', 'false');
+        b.setAttribute('aria-label', g.past
+          ? `${HM.day(g.date)}, ${g.won ? 'won' : 'lost'} ${g.us}–${g.them} ${g.site === 'Away' ? 'at' : 'vs'} ${g.opp}: ${HM.sg(g.v)} wins above bubble`
+          : `${HM.day(g.date)}, ${g.site === 'Away' ? 'at' : 'vs'} ${g.opp}: projected ${HM.sg(g.v)}`);
+        if (g.past) {
+          const st = HM.el('i', 'stem'); st.style.top = `${g.v >= 0 ? Y0 - g.v * K : Y0}px`; st.style.height = `${Math.abs(g.v) * K}px`;
+          st.style.transformOrigin = g.v >= 0 ? 'bottom' : 'top';
+          const ball = HM.el('i', 'ball'); ball.style.top = `${Y0 - g.v * K - 7}px`;
+          b.append(st, ball);
+        } else {
+          const r = HM.el('i', 'range'); r.style.top = `${Y0 - g.hi * K}px`; r.style.height = `${(g.hi - g.lo) * K}px`;
+          const ring = HM.el('i', 'ring'); ring.style.top = `${Y0 - g.v * K - 7}px`;
+          b.append(r, ring);
+        }
+        b.addEventListener('click', () => dash.setParams({ wab: g.key }));
+        el.appendChild(b);
+      });
+      HM.onView(el, () => el.classList.add('in'), 0.3);
+      // On a narrow screen, start scrolled so the last result is in view.
+      const sc = el.parentElement;
+      if (cut > 0 && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, (sc.scrollWidth * cut) / games.length - sc.clientWidth * 0.7);
+      window.hmWabMark();
+    },
+  });
+  window.hmWabKey = (games) => {
+    const cut = games.findIndex((g) => !g.past);
+    return dash.params().wab || games[Math.max(0, (cut < 0 ? games.length : cut) - 1)].key;
+  };
+  window.hmWabMark = () => {
+    const games = window.hmWabGames(); if (!games.length) return;
+    const key = window.hmWabKey(games);
+    document.querySelectorAll('.hm-node').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.key === key)));
+  };
+  dash.onData(window.hmWabMark);
+  dash.draw('hmWabDetail', (el) => {
+    const games = window.hmWabGames(); if (!games.length) return;
+    const key = window.hmWabKey(games);
+    const g = games.find((x) => x.key === key) || games[0];
+    const at = g.site === 'Away' ? 'at' : 'vs';
+    const left = HM.el('div', 'hm-det-l');
+    let text, href, cta;
+    if (g.past) {
+      const bub = g.won ? 1 - g.v : -g.v;
+      left.append(HM.el('span', 'hm-det-when', `${HM.day(g.date)}, ${g.site.toLowerCase()}`), HM.el('b', 'hm-det-big' + (g.v < 0 ? ' neg' : ''), HM.sg(g.v)),
+        HM.el('b', 'hm-det-title', `${g.won ? 'W' : 'L'} ${g.us}–${g.them} ${at} ${g.opp}`));
+      text = `A bubble team wins this game ${Math.round(bub * 100)}% of the time, so the ${g.won ? 'win' : 'loss'} ${g.v >= 0 ? 'added' : 'cost'} ${Math.abs(g.v).toFixed(2)} wins above bubble.`;
+      href = g.game ? 'winprob.html' + HM.hash({ game: g.game }) : 'winprob.html'; cta = 'How the game swung';
+    } else {
+      left.append(HM.el('span', 'hm-det-when', `${HM.day(g.date)}, ${g.site.toLowerCase()}, projected`), HM.el('b', 'hm-det-big proj', HM.sg(g.v)),
+        HM.el('b', 'hm-det-title', `${at === 'at' ? 'At' : 'Vs.'} ${g.opp}, ${Math.round(g.p * 100)}% to win`));
+      text = `A win is worth ${HM.sg(g.hi)}, a loss ${HM.sg(g.lo)}. Weighted by Nebraska's chances, the game is worth ${HM.sg(g.v)}.`;
+      href = 'team.html' + HM.hash({ game: g.date }); cta = `Scout ${g.opp}`;
+    }
+    const a = HM.el('a', 'btn', cta); a.href = href;
+    el.replaceChildren(left, HM.el('p', 'hm-det-text', text), a);
+  });
+</script>
+
+<script>
+  // Leaders: a card per leader, each tied by a line to one of his own made shots on the court.
+  (() => {
+    const box = () => document.getElementById('hm-shots');
+    const st = { links: [], drawn: false, animate: true };
+    const wide = () => window.matchMedia('(min-width: 981px)').matches;
+    window.hmLinkDraw = (animate) => {
+      const wrap = box(), court = window.heroCourt; if (!wrap || !court || !st.links.length) return;
+      const svg = d3.select(wrap.querySelector('.hm-links'));
+      svg.selectAll('*').remove();
+      if (!wide()) return;
+      const W = wrap.getBoundingClientRect();
+      svg.attr('viewBox', `0 0 ${W.width} ${W.height}`);
+      const m = court.svg.node().getScreenCTM();
+      st.links.forEach((l) => {
+        if (!l.shot) return;
+        const pt = court.svg.node().createSVGPoint(); pt.x = court.sx(l.shot.px); pt.y = court.sy(l.shot.py);
+        const p = pt.matrixTransform(m);
+        const c = l.card.getBoundingClientRect();
+        const ax = (l.side === 'l' ? c.right : c.left) - W.left, ay = c.top + c.height / 2 - W.top;
+        const bx = p.x - W.left, by = p.y - W.top, mx = (ax + bx) / 2;
+        const path = svg.append('path').attr('class', 'hm-link' + (l.card.matches(':hover, :focus-visible') ? ' on' : '')).attr('data-k', l.key)
+          .attr('d', `M${ax},${ay} C${mx},${ay} ${mx},${by} ${bx},${by}`);
+        svg.append('circle').attr('class', 'hm-link-end').attr('cx', ax).attr('cy', ay).attr('r', 3);
+        if (animate && !HM.reduce()) {
+          const len = path.node().getTotalLength();
+          path.attr('stroke-dasharray', `${len} ${len}`).attr('stroke-dashoffset', len)
+            .transition().delay(l.i * 120).duration(700).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0)
+            .on('end', function () { d3.select(this).attr('stroke-dasharray', null); });
+        }
+      });
+    };
+    const ring = () => {
+      const court = window.heroCourt; if (!court) return;
+      const g = court.feat; g.selectAll('*').remove();
+      st.links.forEach((l) => {
+        if (!l.shot) return;
+        const x = court.sx(l.shot.px), y = court.sy(l.shot.py);
+        g.append('circle').attr('class', 'hm-feat-ping').attr('data-k', l.key).attr('cx', x).attr('cy', y).attr('r', 0.9);
+        g.append('circle').attr('class', 'hm-feat').attr('data-k', l.key).attr('cx', x).attr('cy', y).attr('r', 0.62);
+      });
+    };
+    const hi = (k, on) => {
+      d3.selectAll(`.hm-link[data-k="${k}"]`).classed('on', on);
+      d3.selectAll(`.hm-feat[data-k="${k}"], .hm-feat-ping[data-k="${k}"]`).classed('on', on);
+    };
+    dash.draw('hmLeaders', (el) => {
+      const h = HM.home(), court = window.heroCourt;
+      if (!h || !court || !court.shots || st.built) return;
+      st.built = true;
+      const ls = h.leaders.map((l, i) => {
+        const cand = court.shots.filter((q) => q.Game === l.shot.game && q.Shooter === l.player && q.X === l.shot.x && q.Y === l.shot.y && q.Made);
+        return { ...l, i, shot: cand[cand.length - 1] || null };
+      });
+      // Shots on the left half get cards on the left, at most three a side, top of the court first.
+      const byX = [...ls].sort((a, b) => (a.shot ? a.shot.X : 25) - (b.shot ? b.shot.X : 25));
+      const half = Math.ceil(byX.length / 2);
+      byX.forEach((l, j) => { l.side = j < half ? 'l' : 'r'; });
+      ['l', 'r'].forEach((side) => {
+        const col = box().querySelector(`.hm-cards[data-side="${side}"]`);
+        col.replaceChildren();
+        ls.filter((l) => l.side === side).sort((a, b) => (b.shot ? b.shot.Y : 0) - (a.shot ? a.shot.Y : 0)).forEach((l) => {
+          const a = HM.el('a', 'hm-pc'); a.href = 'quality.html' + HM.hash({ player: l.player });
+          const top = HM.el('span', 'hm-pc-top'); top.append(HM.el('b', 'hm-pc-num', l.text), HM.el('span', 'hm-pc-lab', l.label));
+          a.append(top, HM.el('b', 'hm-pc-name', l.player), HM.el('span', 'hm-pc-cap', l.caption), HM.el('span', 'hm-pc-sub', l.sub));
+          a.setAttribute('aria-label', `${l.player}, ${l.label} ${l.text}. ${l.caption}. Open his shot profile.`);
+          a.addEventListener('pointerenter', () => hi(l.key, true)); a.addEventListener('pointerleave', () => hi(l.key, false));
+          a.addEventListener('focus', () => hi(l.key, true)); a.addEventListener('blur', () => hi(l.key, false));
+          col.appendChild(a);
+          l.card = a;
+        });
+      });
+      st.links = ls;
+      ring();
+      const go = () => { window.hmLinkDraw(st.animate); st.animate = false; };
+      if (window.heroCourt.playing) window.heroCourt.onDone = go; else go();
+      if ('ResizeObserver' in window) {
+        let raf = 0;
+        new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => window.hmLinkDraw(false)); }).observe(box());
+      }
+    });
+    document.getElementById('replay')?.addEventListener('click', () => {
+      d3.select('.hm-links').selectAll('*').remove();
+      st.animate = true;
+      window.heroReplay();
+      const go = () => { window.hmLinkDraw(true); st.animate = false; };
+      if (window.heroCourt && window.heroCourt.playing) window.heroCourt.onDone = go; else go();
+    });
+  })();
+</script>
+
+<script>
+  // Schedule: the last five results and the next five games.
+  dash.draw('hmRecent', (el) => {
+    const h = HM.home(); if (!h) return;
+    el.replaceChildren(...h.games.slice(0, 5).map((g) => {
+      const a = HM.el('a', 'hm-row'); a.href = 'winprob.html' + HM.hash({ game: g.game });
+      const chip = HM.el('span', 'hm-chip' + (g.won ? '' : ' loss'), g.won ? 'W' : 'L');
+      const sc = HM.el('b', 'hm-score', `${g.us}–${g.them}`);
+      const txt = HM.el('span', 'hm-row-txt');
+      const t = HM.el('b', null, `${g.site === 'Away' ? 'at ' : ''}${g.opp}`); t.append(HM.el('span', null, ` ${HM.day(g.date)}${g.ot ? ', OT' : ''}`));
+      txt.append(t, HM.el('span', 'hm-row-sub', g.insight));
+      a.append(chip, sc, txt); return a;
+    }));
+  });
+  dash.draw('hmUpcoming', (el) => {
+    const t = HM.team(); if (!t) return;
+    const list = t.upcoming.slice(0, 5);
+    if (!list.length) { el.replaceChildren(HM.el('p', 'hm-sub', 'No games left on the schedule.')); return; }
+    el.replaceChildren(...list.map((u, i) => {
+      const a = HM.el('a', 'hm-row up'); a.href = 'team.html' + HM.hash({ game: u.date });
+      const txt = HM.el('span', 'hm-row-txt');
+      txt.append(HM.el('b', null, `${u.site === 'Away' ? 'at ' : ''}${u.opp}`), HM.el('span', 'hm-row-sub', `${HM.day(u.date)}, #${u.oppRank ?? '—'} in our rating`));
+      const bar = HM.el('span', 'hm-bar'); const f = HM.el('i', u.winProb < 0.5 ? 'under' : null); f.style.setProperty('--w', `${u.winProb * 100}%`); f.style.transitionDelay = `${i * 70}ms`; bar.appendChild(f);
+      a.append(txt, bar, HM.el('b', 'hm-pct', `${Math.round(u.winProb * 100)}%`));
+      a.setAttribute('aria-label', `${HM.day(u.date)}, ${u.site === 'Away' ? 'at' : 'vs'} ${u.opp}: ${Math.round(u.winProb * 100)}% to win. Open the matchup.`);
+      return a;
+    }));
+    HM.onView(el, () => el.classList.add('in'), 0.3);
+  });
+</script>
+
+<script>
+  // The court: every Nebraska shot of the season landing on a half-court, game by game.
   // Court in feet: hoop at (25, 0), baseline at y = -5.25, drawn with the basket at the bottom.
   (() => {
     const R3 = 22.146, CX = 21.65, BASE = -5.25, TOPY = 32, H = TOPY - BASE;
@@ -66,7 +448,6 @@
     const inside = [[25 + CX, BASE], [25 + CX, cornerY], ...arc(R3, a0, Math.PI - a0), [25 - CX, cornerY], [25 - CX, BASE]];
     const tan = (deg) => Math.tan(deg * Math.PI / 180);
     const xAt = (deg, y) => 25 + y / tan(deg);
-    const zoneOrder = ['Rim', 'Short 2', 'Long 2', 'Left corner 3', 'Left wing 3', 'Top 3', 'Right wing 3', 'Right corner 3'];
     const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pct = d3.format('.0%'), pps = d3.format('.2f'), day = d3.timeFormat('%b %-d');
 
@@ -83,7 +464,6 @@
         defs.append('clipPath').attr('id', uid + 'out').append('path').attr('clip-rule', 'evenodd')
           .attr('d', line([[0, BASE], [50, BASE], [50, TOPY], [0, TOPY]]) + 'Z' + line(inside) + 'Z');
         defs.append('clipPath').attr('id', uid + 'court').append('rect').attr('x', 0).attr('y', 0).attr('width', 50).attr('height', H);
-        // Court lines
         const g = svg.append('g').attr('class', 'court-lines').attr('fill', 'none').attr('stroke', '#c9cfd6');
         g.append('path').attr('d', line([[25 - CX, BASE], [25 - CX, cornerY], ...arc(R3, Math.PI - a0, a0), [25 + CX, cornerY], [25 + CX, BASE]]));
         g.append('rect').attr('x', 19).attr('y', sy(13.75)).attr('width', 12).attr('height', 13.75 - BASE);
@@ -92,10 +472,9 @@
         g.append('line').attr('x1', 22).attr('x2', 28).attr('y1', sy(-1.25)).attr('y2', sy(-1.25)).style('stroke-width', 2);
         g.append('circle').attr('cx', 25).attr('cy', sy(0)).attr('r', 0.75);
         g.append('line').attr('x1', 0).attr('x2', 50).attr('y1', sy(BASE)).attr('y2', sy(BASE));
-        // Shots and pings
         const pings = svg.append('g');
         const dots = svg.append('g');
-        // Zones on top, for tapping
+        const feat = svg.append('g').attr('class', 'hm-feat-g');
         const zg = svg.append('g');
         const circle = (r) => line(arc(r, 0, 2 * Math.PI, 25, 0, 72)) + 'Z';
         const shapes = [
@@ -114,6 +493,7 @@
         const readout = d3.select(el).append('div').attr('class', 'readout').attr('aria-live', 'polite');
         const main = readout.append('div').attr('class', 'readout-main');
         const sub = readout.append('div').attr('class', 'readout-sub');
+        window.heroCourt = { svg, feat, sx, sy, shots: null, playing: false, onDone: null };
         return { svg, dots, pings, zones, main, sub, played: false, timer: null, active: null };
       },
       update(el, s) {
@@ -136,7 +516,7 @@
         };
         const showZone = (name) => {
           const z = byZone.get(name);
-          s.zones.classed('is-active', (d) => d[0] === name);
+          s.zones.classed('is-active', (dd) => dd[0] === name);
           if (!z) { s.main.text(`${name}: no shots yet`); s.sub.text(''); return; }
           s.main.text(`${name}: ${z.made} of ${z.n} made (${pct(z.made / z.n)})`);
           s.sub.text(`${pps(z.pts / z.n)} points per shot, ${pct(z.n / total)} of Nebraska's attempts`);
@@ -151,18 +531,21 @@
         // (the same way every time) to keep stacked shots from sitting on a grid.
         const jit = (q, k) => { let h = 2166136261; const t = q.Game + q.i + k; for (let c = 0; c < t.length; c++) { h ^= t.charCodeAt(c); h = Math.imul(h, 16777619); } return ((h >>> 0) / 4294967295 - 0.5); };
         shots.forEach((q) => { q.px = Math.max(0.3, Math.min(49.7, q.X + jit(q, 'x'))); q.py = Math.max(BASE + 0.3, q.Y + jit(q, 'y')); });
+        window.heroCourt.shots = shots;
         const r = 0.34;
         const sel = s.dots.selectAll('circle').data(shots).join('circle')
           .attr('cx', (q) => sx(q.px)).attr('cy', (q) => sy(q.py))
           .attr('fill', (q) => (q.Made ? 'var(--scarlet)' : 'none'))
           .attr('stroke', (q) => (q.Made ? 'none' : '#aab2bc')).attr('stroke-width', 0.11);
+        const done = () => { window.heroCourt.playing = false; const f = window.heroCourt.onDone; window.heroCourt.onDone = null; if (f) f(); };
 
         const play = () => {
           if (s.timer) { s.timer.stop(); s.timer = null; }
           s.active = null; s.zones.classed('is-active', false);
           s.pings.selectAll('*').remove();
-          if (reduce()) { sel.attr('r', r).attr('opacity', (q) => (q.Made ? 0.9 : 0.75)); idle(); return; }
-          const perGame = 520;                     // ms per game
+          if (reduce()) { sel.attr('r', r).attr('opacity', (q) => (q.Made ? 0.9 : 0.75)); idle(); done(); return; }
+          window.heroCourt.playing = true;
+          const perGame = 520;
           const dur = gameIds.length * perGame;
           const countInGame = d3.rollup(shots, (v) => v.length, (q) => q.Game);
           const idxInGame = new Map(); const seen = new Map();
@@ -188,19 +571,17 @@
               const pts = d3.sum(landed, (q) => q.Pts);
               s.sub.text(landed.length ? `${landed.length} shots so far, ${pps(pts / landed.length)} points per shot` : '');
             }
-            if (t > dur + 300) { s.timer.stop(); s.timer = null; idle(); }
+            if (t > dur + 300) { s.timer.stop(); s.timer = null; idle(); done(); }
           });
         };
         window.heroReplay = play;
-        // Start when the court scrolls into view (it usually already is).
-        const start = () => play();
-        if ('IntersectionObserver' in window) {
-          const io = new IntersectionObserver((ents) => { if (ents.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { threshold: 0.25 });
+        window.heroCourt.playing = true;
+        dash.draw('hmLeaders');
+        if ('IntersectionObserver' in window && !reduce()) {
+          const io = new IntersectionObserver((ents) => { if (ents.some((e) => e.isIntersecting)) { io.disconnect(); play(); } }, { threshold: 0.35 });
           io.observe(el);
-        } else start();
+        } else play();
       },
     });
-
-    document.querySelectorAll('#replay').forEach((b) => b.addEventListener('click', () => window.heroReplay()));
   })();
 </script>

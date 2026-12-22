@@ -406,6 +406,8 @@ def main():
     try:
         import team  # the team section: ratings, résumé, projections, matchups
         team.build()
+        import home  # the home page: leaders and one-line game insights
+        home.build()
     except Exception as e:  # keep the player data even if the team model fails
         print(f"team model failed: {e}", file=sys.stderr)
         raise

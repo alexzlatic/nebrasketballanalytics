@@ -31,6 +31,7 @@ CAP = 25.0           # margin cap for the rating fit
 PRIOR_GAMES = 2.0    # ridge: shrink each rating toward average as if it had played 2 average games
 SIMS = 1000
 NON_DI = "NONDI"
+BUBBLE_RANK = 46     # the last at-large spot, roughly, in this rating
 
 
 def cached(path, url, max_age_h=None):
@@ -272,6 +273,26 @@ def build():
             if g["conf"]:
                 conf_rec[t][0 if w else 1] += 1
     name = lambda t: teams[t]["name"] if t in teams else "Non-D-I"
+    # Wins above bubble (WAB) and strength of record (SOR), both from this rating.
+    # WAB: wins minus the wins a bubble team (our #46) would expect against the same schedule.
+    # SOR here: the same sum against a top-25 team (our #25), ranked. Higher is a better résumé.
+    bubble = ratings[ranked[BUBBLE_RANK - 1]] if len(ranked) >= BUBBLE_RANK else 0.0
+    top25 = ratings[ranked[24]] if len(ranked) >= 25 else 0.0
+    def site_adj(g, home):
+        return 0 if g["neutral"] else (h if home else -h)
+    def opp_rating(t):
+        return ratings.get(t if t in teams else NON_DI, 0)
+    wab, sor = defaultdict(float), defaultdict(float)
+    for g in finals:
+        hw = g["hs"] > g["as"]
+        for t, o, home, w in ((g["home"], g["away"], True, hw), (g["away"], g["home"], False, not hw)):
+            if t not in teams:
+                continue
+            adj = site_adj(g, home)
+            wab[t] += (1 if w else 0) - win_prob(bubble - opp_rating(o) + adj, sigma)
+            sor[t] += (1 if w else 0) - win_prob(top25 - opp_rating(o) + adj, sigma)
+    wab_rank = {t: i + 1 for i, t in enumerate(sorted(wab, key=lambda t: -wab[t]))}
+    sor_rank = {t: i + 1 for i, t in enumerate(sorted(sor, key=lambda t: -sor[t]))}
     big_ten = [t for t, v in teams.items() if v.get("conf") == "big10"]
 
     # Résumé
@@ -286,7 +307,8 @@ def build():
         exp = ratings[TEAM_ID] - ratings.get(opp if opp in teams else NON_DI, 0) + (0 if g["neutral"] else (h if home else -h))
         resume.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "us": us, "them": them,
                        "margin": us - them, "won": us > them, "oppRank": rank.get(opp), "oppRating": round(ratings.get(opp if opp in teams else NON_DI, 0), 2),
-                       "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"]})
+                       "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"],
+                       "wab": round((1 if us > them else 0) - win_prob(bubble - opp_rating(opp) + site_adj(g, home), sigma), 3)})
 
     sims, neb_future = simulate(future, ratings, h, sigma, n_played, teams, big_ten)
     upcoming = []
@@ -298,7 +320,8 @@ def build():
         upcoming.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "conf": g["conf"],
                          "oppRank": rank.get(opp), "oppRecord": rec.get(opp, [0, 0]), "margin": round(diff, 1),
                          "winProb": round(win_prob(diff, sigma), 3), "quad": quadrant(rank.get(opp), site),
-                         "color": teams.get(opp, {}).get("color", "#8a919c")})
+                         "color": teams.get(opp, {}).get("color", "#8a919c"),
+                         "bubbleWin": round(win_prob(bubble - opp_rating(opp) + site_adj(g, home), sigma), 3)})
 
     # Four-factor matchups for the next few opponents
     played_by = defaultdict(list)
@@ -321,12 +344,18 @@ def build():
                     "projConfWins": round(conf_rec.get(t, [0, 0])[0] + sims["b10"][t]["w"] / n, 1),
                     "titleProb": round(sims["b10"][t]["title"] / n, 3), "color": teams[t]["color"]})
     b10.sort(key=lambda x: -x["projConfWins"])
+    for u in upcoming:
+        u["wabWin"] = round(1 - u["bubbleWin"], 3)
+        u["wabLoss"] = round(-u["bubbleWin"], 3)
+        u["wab"] = round(u["winProb"] - u["bubbleWin"], 3)
     ranks = sorted(sims["rank"])
     out = {
         "updated": now.isoformat(timespec="seconds"),
         "model": {"homeCourt": round(h, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
         "nebraska": {"rating": round(ratings[TEAM_ID], 2), "rank": rank[TEAM_ID], "of": len(ranked), "record": rec[TEAM_ID],
                      "confRecord": conf_rec[TEAM_ID], "fourFactors": neb_ff,
+                     "wab": round(wab[TEAM_ID], 2), "wabRank": wab_rank.get(TEAM_ID), "sor": round(sor[TEAM_ID], 2), "sorRank": sor_rank.get(TEAM_ID),
+                     "wabProjected": round(wab[TEAM_ID] + sum(u["wab"] for u in upcoming), 2),
                      "quadRecord": {q: [sum(1 for r in resume if r["quad"] == q and r["won"]), sum(1 for r in resume if r["quad"] == q and not r["won"])] for q in (1, 2, 3, 4)}},
         "projection": {
             "winsDist": {str(wins_now + k): round(v / n, 4) for k, v in sorted(sims["wins"].items())},

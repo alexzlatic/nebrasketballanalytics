@@ -27,8 +27,9 @@ ICONS = {
 }
 
 PAGES = {
-    "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: lineup on/off ratings, shot maps and assist networks, updated after every game.",
-                       data={"stints": "data/stints.json", "shots": "data/shots.json", "meta": "data/meta.json"}, params={}),
+    "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: the season at a glance, wins above bubble, NCAA tournament odds, every shot, and player leaders.",
+                       data={"shots": "data/shots.json", "meta": "data/meta.json", "team": "data/team.json", "home": "data/home.json",
+                             "usmap": "data/usmap.json", "bracket": "data/bracket.json"}, params={"wab": ""}),
     "onoff.html": dict(title="On/off ratings", desc="Nebraska's points per possession scored and allowed with each player on the floor, by game or for the season.",
                        data={"stints": "data/stints.json"}, params={"view": "season", "games": [], "gamesSet": False, "players": [], "playersSet": False}),
     "shots.html": dict(title="Shots & assists", desc="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.",

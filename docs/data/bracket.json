@@ -1,0 +1,71 @@
+{
+ "sample": true,
+ "note": "Sample odds. The bracket model is coming next.",
+ "firstWeekend": {
+  "dates": "March 18 to 21",
+  "sites": [
+   [
+    "Omaha",
+    0.62
+   ],
+   [
+    "Minneapolis",
+    0.13
+   ],
+   [
+    "Fort Worth",
+    0.09
+   ],
+   [
+    "Louisville",
+    0.06
+   ],
+   [
+    "Pittsburgh",
+    0.03
+   ],
+   [
+    "Sacramento",
+    0.02
+   ],
+   [
+    "Spokane",
+    0.02
+   ],
+   [
+    "Charlotte",
+    0.01
+   ]
+  ]
+ },
+ "regionals": {
+  "dates": "March 25 to 28",
+  "sites": [
+   [
+    "Kansas City",
+    0.52,
+    "Midwest"
+   ],
+   [
+    "San Antonio",
+    0.19,
+    "South"
+   ],
+   [
+    "New York",
+    0.15,
+    "East"
+   ],
+   [
+    "Los Angeles",
+    0.12,
+    "West"
+   ]
+  ]
+ },
+ "finalFour": {
+  "city": "Detroit",
+  "p": 0.11,
+  "dates": "April 3 and 5"
+ }
+}

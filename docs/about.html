@@ -9,7 +9,7 @@
 <meta property="og:description" content="How the Nebrasketball Analytics numbers are built.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=d5cffdefce">
+<link rel="stylesheet" href="assets/site.css?v=405b116ba5">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"meta": "data/meta.json"}, "params": {}};</script>
 <script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
@@ -57,6 +57,10 @@
 
   <h2>Team rating and projections</h2>
   <p>Every Division I game this season goes into one rating: points better than an average team on a neutral floor. Margins are capped at 25, home court is fitted from the data, and early in the year each team is pulled toward average. Remaining games are simulated 1,000 times from those ratings. Quadrants follow the NCAA's cutoffs but use our ranks, not the NET. "NCAA bid" means finishing in our top 46, and seeds go four to a line. This is a fan model, not the NET, KenPom or the selection committee.</p>
+  <h2>Wins above bubble and strength of record</h2>
+  <p>Wins above bubble (WAB) adds up, game by game, a win (1) or loss (0) minus the chance that a bubble team, our 46th-ranked team, would have won the same game at the same site. Strength of record does the same against our 25th-ranked team. Games still to play are shown at their expected value: Nebraska's chance to win minus the bubble team's. Both use our rating, so they won't match the NCAA's team sheets exactly.</p>
+  <h2>The home page</h2>
+  <p>Each game's one-line note comes from a fixed set of rules: a comeback from below a 25% win chance, a Quadrant 1 win, a season high, or the biggest gap between points scored and what the shots were worth. Each leader card is tied to one of that player's own made shots. The tournament site odds are a placeholder until the bracket model is built.</p>
   <h2>Checks</h2>
   <p>Every game's play-by-play totals (shots, free throws, offensive rebounds, turnovers) and every player's minutes are compared with the box score. Games where they disagree:</p>
   <ul class="notes-list" data-draw="checks" data-source="meta"></ul>
