@@ -604,7 +604,7 @@ body.has-chapters { padding-bottom: 150px; }
 .rk-search input { font: inherit; font-size: 14.5px; height: 38px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: 999px; min-width: 200px; background: var(--white); }
 .rk-search input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
 .rk-wrap { overflow-x: auto; margin: 0 -4px; }
-.rk-table { border-collapse: separate; border-spacing: 0; overflow: clip; width: 100%; min-width: 760px; font-variant-numeric: tabular-nums; font-size: 14px; }
+.rk-table { border-collapse: separate; border-spacing: 0; overflow: clip; width: 100%; min-width: 980px; font-variant-numeric: tabular-nums; font-size: 14px; }
 .rk-table thead th { position: sticky; top: 0; background: var(--white); text-align: left; font-size: 12.5px; color: var(--graphite); font-weight: 650; padding: 10px 8px; border-bottom: 2px solid var(--ink); z-index: 1; }
 .rk-table thead th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .rk-table thead th button:hover, .rk-table thead th.on { color: var(--scarlet); }
@@ -635,7 +635,7 @@ td.on .rk-r { color: var(--scarlet); font-weight: 700; }
 .t-link:hover { color: var(--scarlet); }
 @media (max-width: 640px) {
   .rk-table { min-width: 0; font-size: 13.5px; }
-  .rk-table .c-rec, .rk-table .c-seed, .rk-table .c-rating:not(.on), .rk-table .c-wab:not(.on), .rk-table .c-sor:not(.on) { display: none; }
+  .rk-table .c-rec, .rk-table .c-seed, .rk-table .c-rating:not(.on), .rk-table .c-off:not(.on), .rk-table .c-def:not(.on), .rk-table .c-pace:not(.on), .rk-table .c-wab:not(.on), .rk-table .c-sor:not(.on) { display: none; }
   .rk-table.sort-bid .c-rating { display: table-cell; }
   .rk-table thead th { width: auto !important; }
   .rk-conf { padding-left: 34px; }
@@ -893,3 +893,4 @@ td.on .rk-r { color: var(--scarlet); font-weight: 700; }
 .wr-tools { flex-wrap: wrap; overflow: visible; }
 body:has(.wr-top) .dock { display: none; }
 body:has(.wr-top) .site-main { padding-bottom: 40px; }
+@media (max-width: 640px) { .rk-bar .a-seg { flex-wrap: wrap; border-radius: 18px; } }

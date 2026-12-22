@@ -34,6 +34,9 @@
     },
     SORTS: {
       rating: { label: 'Rating', key: 'rank', note: 'Points better than an average team on a neutral floor.' },
+      off: { label: 'Off', key: 'offRank', note: 'Points scored per 100 possessions against an average defense.' },
+      def: { label: 'Def', key: 'defRank', note: 'Points allowed per 100 possessions against an average offense. Lower is better.' },
+      pace: { label: 'Pace', key: 'paceRank', note: 'Possessions per 40 minutes against an average opponent.' },
       wab: { label: 'WAB', key: 'wabRank', note: 'Wins above bubble: wins compared with what a bubble team would have against the same schedule.' },
       sor: { label: 'SOR', key: 'sorRank', note: 'Strength of record: wins compared with what a top-25 team would have against the same schedule.' },
       bid: { label: 'NCAA odds', key: null, note: 'Chance to make the 76-team field, from the season and bracket simulations.' },
@@ -42,7 +45,7 @@
 </script>
 
 <script>
-  dash.draw('rkLede', (el) => { const d = RK.d(); if (d) el.textContent = `All ${d.teams.length} Division I teams in our rating, wins above bubble and strength of record, with NCAA tournament odds from ${d.sims.toLocaleString()} simulated seasons.`; });
+  dash.draw('rkLede', (el) => { const d = RK.d(); if (d) el.textContent = `All ${d.teams.length} Division I teams in our rating, with offense, defense and pace per possession, wins above bubble, strength of record and NCAA tournament odds from ${d.sims.toLocaleString()} simulated seasons. An average team scores ${d.avgEff} points per 100 possessions at ${d.avgPace} possessions a game.`; });
   dash.draw('rkSort', (el) => {
     if (!el.dataset.built) {
       el.dataset.built = '1';
@@ -80,8 +83,8 @@
     if (p.conf) rows = rows.filter((t) => t.conf === p.conf);
     if (window.rkQuery) rows = rows.filter((t) => t.team.toLowerCase().includes(window.rkQuery) || t.conf.toLowerCase().includes(window.rkQuery));
     const cols = [
-      ['#', 'n', '6%'], ['Team', 'team', '26%'], ['Record', 'rec', '9%'],
-      ['Rating', 'rating', '13%'], ['WAB', 'wab', '13%'], ['SOR', 'sor', '12%'], ['NCAA odds', 'bid', '11%'], ['Avg. seed', 'seed', '10%'],
+      ['#', 'n', '5%'], ['Team', 'team', '22%'], ['Record', 'rec', '7%'],
+      ['Rating', 'rating', '9%'], ['Off', 'off', '9%'], ['Def', 'def', '9%'], ['Pace', 'pace', '8%'], ['WAB', 'wab', '9%'], ['SOR', 'sor', '8%'], ['NCAA odds', 'bid', '9%'], ['Avg. seed', 'seed', '5%'],
     ];
     const head = RK.el('thead'); const hr = RK.el('tr');
     cols.forEach(([label, k, w]) => {
@@ -108,6 +111,9 @@
       tr.appendChild(th);
       tr.appendChild(RK.el('td', 'c-rec', `${t.record[0]}–${t.record[1]}`));
       tr.appendChild(rankCell(RK.sg(t.rating), t.rank, 'rating'));
+      tr.appendChild(rankCell(t.off.toFixed(1), t.offRank, 'off'));
+      tr.appendChild(rankCell(t.def.toFixed(1), t.defRank, 'def'));
+      tr.appendChild(rankCell(t.pace.toFixed(1), t.paceRank, 'pace'));
       tr.appendChild(rankCell(RK.sg(t.wab, 2), t.wabRank, 'wab'));
       tr.appendChild(rankCell(RK.sg(t.sor, 2), t.sorRank, 'sor'));
       const bid = RK.el('td', 'c-bid' + (sort === 'bid' ? ' on' : ''));

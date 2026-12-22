@@ -273,9 +273,22 @@ def build():
     now = dt.datetime.now(dt.timezone.utc)
     future = [g for g in games if not g["final"] and g["date"] > now.isoformat()[:16]
               and (g["home"] in teams or g["away"] in teams)]
-    prior = last_season_prior(dates, teams)
-    pw = prior_weight(finals)
-    ratings, h, sigma, n_played = fit(finals, teams, prior=prior, prior_w=pw)
+    # The rating: the possession model (possession.py). Every finished game's box score, shot locations,
+    # scoring timeline and player minutes go in; preseason values come from last season (priors/<year>.json).
+    import possession as PM
+    start_year = dates[0].year if dates[0].month >= 8 else dates[0].year - 1
+    def prev_records():
+        d, end, days = dt.date(start_year - 1, 11, 1), dt.date(start_year, 4, 10), []
+        while d <= end:
+            days.append(d); d += dt.timedelta(days=1)
+        prev = [g for g in load_games(days) if g["final"]]
+        return PM.season_records(API, prev, teams, str(start_year))
+    records = PM.season_records(API, finals, teams, str(start_year + 1))
+    model = PM.PossessionModel(records, teams, NON_DI, os.path.join(os.path.dirname(os.path.abspath(__file__)), "priors", f"{start_year + 1}.json"),
+                               prev_records, today=now.date())
+    ratings, h, sigma = model.ratings(), model.home, PM.SPREAD
+    n_played = {t: float(model.n_played.get(t, 0)) for t in list(teams) + [NON_DI]}
+    pw = model.prior_games
     ranked = sorted([t for t in ratings if t != NON_DI], key=lambda t: -ratings[t])
     rank = {t: i + 1 for i, t in enumerate(ranked)}
     rec = defaultdict(lambda: [0, 0])
@@ -318,7 +331,8 @@ def build():
         opp = g["away"] if home else g["home"]
         site = "Neutral" if g["neutral"] else ("Home" if home else "Away")
         us, them = (g["hs"], g["as"]) if home else (g["as"], g["hs"])
-        exp = ratings[TEAM_ID] - ratings.get(opp if opp in teams else NON_DI, 0) + (0 if g["neutral"] else (h if home else -h))
+        e_home, _ = model.predict(g["home"], g["away"], g["neutral"], lineups=False)
+        exp = e_home if home else -e_home
         resume.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "us": us, "them": them,
                        "margin": us - them, "won": us > them, "oppRank": rank.get(opp), "oppRating": round(ratings.get(opp if opp in teams else NON_DI, 0), 2),
                        "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"],
@@ -348,7 +362,8 @@ def build():
         home = g["home"] == TEAM_ID
         opp = g["away"] if home else g["home"]
         site = "Neutral" if g["neutral"] else ("Home" if home else "Away")
-        diff = ratings[TEAM_ID] - ratings.get(opp if opp in teams else NON_DI, 0) + (0 if g["neutral"] else (h if home else -h))
+        e_home, poss = model.predict(g["home"], g["away"], g["neutral"])
+        diff = e_home if home else -e_home
         upcoming.append({"date": g["date"], "opp": name(opp), "oppId": opp, "site": site, "conf": g["conf"],
                          "oppRank": rank.get(opp), "oppRecord": rec.get(opp, [0, 0]), "margin": round(diff, 1),
                          "winProb": round(win_prob(diff, sigma), 3), "quad": quadrant(rank.get(opp), site),
@@ -383,7 +398,8 @@ def build():
     ranks = sims["predRank"]
     out = {
         "updated": now.isoformat(timespec="seconds"),
-        "model": {"homeCourt": round(h, 2), "preseasonWeight": round(pw, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
+        "model": {"name": "possession", "homeCourt": round(h, 2), "preseasonWeight": round(pw, 2), "sigma": round(sigma, 2), "games": len(finals),
+                  "modelGames": model.S["n"], "sims": n},
         "nebraska": {"rating": round(ratings[TEAM_ID], 2), "rank": rank[TEAM_ID], "of": len(ranked), "record": rec[TEAM_ID],
                      "confRecord": conf_rec[TEAM_ID], "fourFactors": neb_ff,
                      "wab": round(wab[TEAM_ID], 2), "wabRank": wab_rank.get(TEAM_ID), "sor": round(sor[TEAM_ID], 2), "sorRank": sor_rank.get(TEAM_ID),
@@ -426,15 +442,23 @@ def build():
     # Every team, for the rankings page
     field = {x["id"]: x for x in sims["field"]}
     rows = []
+    I = model.I
+    order = lambda vals, rev: {t: k + 1 for k, t in enumerate(sorted(ranked, key=lambda t: (-1 if rev else 1) * vals[I(t)]))}
+    off_rank, def_rank, pace_rank = order(model.off, True), order(model.dfn, False), order(model.pace, True)
     for t in ranked:
         f = field.get(t, {})
         rows.append({"id": t, "team": name(t), "conf": CONF_NAMES.get(conf_of.get(t), ""), "record": rec.get(t, [0, 0]),
                      "confRecord": conf_rec.get(t, [0, 0]), "rating": round(ratings[t], 2), "rank": rank[t],
                      "wab": round(wab.get(t, 0), 2), "wabRank": wab_rank.get(t), "sor": round(sor.get(t, 0), 2), "sorRank": sor_rank.get(t),
                      "bid": round(f.get("bid", 0), 3), "seed": round(f["seed"], 1) if f.get("bid", 0) >= 0.01 else None,
+                     "off": round(float(model.off[I(t)]), 1), "offRank": off_rank[t], "def": round(float(model.dfn[I(t)]), 1), "defRank": def_rank[t],
+                     "pace": round(float(model.pace[I(t)]), 1), "paceRank": pace_rank[t],
+                     "shotO": round(float(model.shot_o[I(t)]), 1), "shotD": round(float(model.shot_d[I(t)]), 1),
+                     "lineup": round(model.lineup.get(t, 0.0), 1),
                      "color": teams[t]["color"], "abbr": teams[t].get("abbr", "")})
     with open(os.path.join(os.path.dirname(OUT_FILE), "rankings.json"), "w") as f:
-        json.dump({"updated": now.isoformat(timespec="seconds"), "sims": n, "teams": rows}, f, separators=(",", ":"))
+        json.dump({"updated": now.isoformat(timespec="seconds"), "sims": n, "avgPace": round(float(model.avg_pace), 1),
+                   "avgEff": round(float(sum(model.f[k][2] for k in PM.COMPS)), 1), "teams": rows}, f, separators=(",", ":"))
 
     # The map's odds: where Nebraska plays in March.
     br = {"sample": False, "sims": n,
