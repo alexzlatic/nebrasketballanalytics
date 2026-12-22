@@ -152,8 +152,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /* ---------------------------------------------------------------------------
  * The dock: sections along the bottom, with a basketball that dribbles to the
- * section you point at, a shot-clock ring that fills as you scroll, and a chapter
- * strip that steps through every chart on the site in order.
+ * section you point at and a shot-clock ring that fills as you scroll.
  * ------------------------------------------------------------------------- */
 document.addEventListener('DOMContentLoaded', () => {
   const dock = document.querySelector('.dock');
@@ -211,72 +210,7 @@ document.addEventListener('DOMContentLoaded', () => {
     onScroll();
   }
 
-  // Chapters: every element with data-chapter, in page order.
-  const strip = dock.querySelector('.dock-chapters');
-  const nameEl = dock.querySelector('.dock-now-name');
-  const dotsEl = dock.querySelector('.dock-dots');
-  const chapters = () => [...document.querySelectorAll('main [data-chapter]')].filter((el) => !el.closest('[hidden]'));
-  let list = chapters();
-  let active = -1;
-  const go = (el) => el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  const leave = (dir) => {
-    const next = sections[here + dir];
-    if (!next) return;
-    if (dir < 0) sessionStorage.setItem('dockGoLast', '1');
-    sessionStorage.setItem('dockX', String(x));
-    location.href = next.href;
-  };
-  const step = (dir) => {
-    list = chapters();
-    const i = active + dir;
-    if (i < 0) return leave(-1);
-    if (i >= list.length) return leave(1);
-    go(list[i]);
-  };
-  const setActive = (i) => {
-    if (i === active || !list[i]) return;
-    active = i;
-    if (nameEl) {
-      nameEl.textContent = list[i].getAttribute('data-chapter');
-      if (!reduce) nameEl.animate([{ transform: 'translateY(60%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
-    }
-    if (dotsEl) [...dotsEl.children].forEach((d, k) => d.classList.toggle('on', k === i));
-    const prevBtn = dock.querySelector('.dock-step[data-step="-1"]'), nextBtn = dock.querySelector('.dock-step[data-step="1"]');
-    if (prevBtn) prevBtn.setAttribute('aria-label', i > 0 ? `Previous: ${list[i - 1].getAttribute('data-chapter')}` : (sections[here - 1] ? `Previous page: ${sections[here - 1].label}` : 'Previous chart'));
-    if (nextBtn) nextBtn.setAttribute('aria-label', i < list.length - 1 ? `Next: ${list[i + 1].getAttribute('data-chapter')}` : (sections[here + 1] ? `Next page: ${sections[here + 1].label}` : 'Next chart'));
-    if (prevBtn) prevBtn.disabled = i === 0 && !sections[here - 1];
-    if (nextBtn) nextBtn.disabled = i === list.length - 1 && !sections[here + 1];
-  };
-  const pick = () => {
-    list = chapters();
-    if (!list.length) return;
-    const line = window.innerHeight * 0.38;
-    let best = 0;
-    list.forEach((el, k) => { if (el.getBoundingClientRect().top <= line) best = k; });
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) best = list.length - 1;
-    setActive(best);
-  };
-  if (strip && list.length) {
-    strip.hidden = false;
-    document.body.classList.add('has-chapters');
-    dotsEl.replaceChildren(...list.map(() => document.createElement('i')));
-    strip.querySelectorAll('.dock-step').forEach((b) => b.addEventListener('click', () => step(Number(b.getAttribute('data-step')))));
-    dock.querySelector('.dock-now').addEventListener('click', () => step(1));
-    window.addEventListener('scroll', () => requestAnimationFrame(pick), { passive: true });
-    window.addEventListener('resize', pick);
-    if (sessionStorage.getItem('dockGoLast')) {
-      sessionStorage.removeItem('dockGoLast');
-      setTimeout(() => { list = chapters(); if (list.length) list[list.length - 1].scrollIntoView({ block: 'start' }); pick(); }, 350);
-    }
-    pick();
-    document.addEventListener('keydown', (e) => {
-      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const t = e.target;
-      if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) return;
-      if (e.key === 'ArrowRight' || e.key === 'j') { e.preventDefault(); step(1); }
-      if (e.key === 'ArrowLeft' || e.key === 'k') { e.preventDefault(); step(-1); }
-    });
-  }
+  // (The chapter-by-chapter navigator that used to sit above the dock was removed: scrolling is enough.)
 });
 
 /* Fewer words: each chart's explanation folds behind a small "?" next to its heading. */

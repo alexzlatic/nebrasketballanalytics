@@ -87,12 +87,7 @@ TEMPLATE = """<!doctype html>
 <main class="site-main" id="dash-root">
 {body}
 </main>
-<nav class="dock" aria-label="Sections and charts">
-  <div class="dock-chapters" hidden>
-    <button type="button" class="dock-step" data-step="-1" aria-label="Previous chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
-    <button type="button" class="dock-now" aria-label="Charts on this page"><span class="dock-now-name">—</span><span class="dock-dots" aria-hidden="true"></span></button>
-    <button type="button" class="dock-step" data-step="1" aria-label="Next chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
-  </div>
+<nav class="dock" aria-label="Sections">
   <div class="dock-sections">{dock}
     <span class="dock-ball" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="dock-clock" cx="20" cy="20" r="18.5"/><circle class="dock-clock-fill" cx="20" cy="20" r="18.5"/><g class="dock-ball-body"><circle cx="20" cy="20" r="11" fill="#e2591c"/><path d="M20 9v22M9 20h22M12.4 12.4c4.4 4.4 4.4 10.8 0 15.2M27.6 12.4c-4.4 4.4-4.4 10.8 0 15.2" fill="none" stroke="#3a1606" stroke-width="1.1"/></g></svg></span>
   </div>

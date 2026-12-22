@@ -129,8 +129,8 @@
     const list = d.status === 'ok' ? d.data : [];
     const top = E('div', 'hm-col-top'); top.append(E('span', null, 'The column'), E('span', null, list[0] ? list[0].dateText : ''));
     if (!list.length) {
-      el.append(top, E('h2', 'hm-col-title', d.status === 'loading' ? '\u00a0' : 'First column coming soon'),
-        E('p', 'hm-col-dek', d.status === 'loading' ? '' : 'A regular column on what the numbers say about Nebraska basketball.'));
+      const h = E('h2', 'hm-col-title hm-col-soon', d.status === 'loading' ? '\u00a0' : 'Coming soon'); h.id = 'col-title';
+      el.append(h);
     } else {
       const a = list[0];
       if (a.image) { const im = E('img', 'hm-col-img'); im.src = a.image; im.alt = a.imageAlt || ''; im.loading = 'lazy'; el.appendChild(im); }
