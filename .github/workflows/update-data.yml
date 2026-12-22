@@ -58,4 +58,4 @@ jobs:
             exit 0
           fi
           git commit -m "Update data: $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git push
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

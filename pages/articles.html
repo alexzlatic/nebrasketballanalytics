@@ -1,0 +1,29 @@
+<header class="al-head" data-chapter="Articles">
+  <h1 class="al-title">Articles</h1>
+  <p class="al-sub">Columns and analysis on Nebraska basketball, built on the numbers from this site.</p>
+</header>
+<div data-draw="alList"></div>
+
+<script>
+  dash.draw('alList', (el) => {
+    const d = dash.data('articles'); el.replaceChildren();
+    const E = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    if (d.status === 'loading') return;
+    const list = d.status === 'ok' ? d.data : [];
+    if (!list.length) { el.appendChild(E('p', 'al-empty', 'No articles yet. The first column is on its way.')); return; }
+    const when = (a) => { const w = E('div', 'al-when'); if (a.author) w.appendChild(E('b', null, a.author)); w.append(`${a.dateText}, ${a.minutes} min read`); return w; };
+    list.forEach((a, i) => {
+      const lead = i === 0;
+      const card = E('a', (lead ? 'al-lead' : 'al-row') + (a.image ? '' : ' noimg')); card.href = a.url;
+      const img = () => { const im = E('img'); im.src = a.image; im.alt = a.imageAlt || ''; im.loading = lead ? 'eager' : 'lazy'; return im; };
+      const text = E('div');
+      text.append(E(lead ? 'h2' : 'h3', null, a.title));
+      if (a.dek) text.append(E('p', null, a.dek));
+      text.append(when(a));
+      if (lead && a.image) card.append(img());
+      card.append(text);
+      if (!lead && a.image) card.append(img());
+      el.appendChild(card);
+    });
+  });
+</script>

@@ -1,0 +1,41 @@
+name: Build articles
+
+# When an article in articles/ is saved or published (from write.html or by editing the file on GitHub),
+# rebuild the article pages and the article list, then commit them. GitHub Pages then republishes the site.
+on:
+  push:
+    branches: [main]
+    paths: ["articles/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-articles
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build pages
+        run: python tools/make_pages.py
+
+      - name: Commit if anything changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --staged --quiet; then
+            echo "Nothing to publish."
+            exit 0
+          fi
+          git commit -m "Build articles: $(date -u +'%Y-%m-%d %H:%M UTC')"
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done

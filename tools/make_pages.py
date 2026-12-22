@@ -31,7 +31,7 @@ ICONS = {
 PAGES = {
     "index.html": dict(title=SITE_NAME, desc="Fan-made Nebraska men's basketball analytics: the season at a glance, wins above bubble, NCAA tournament odds, every shot, and player leaders.",
                        data={"shots": "data/shots.json", "meta": "data/meta.json", "team": "data/team.json", "home": "data/home.json",
-                             "usmap": "data/usmap.json", "bracket": "data/bracket.json"}, params={"wab": ""}),
+                             "usmap": "data/usmap.json", "bracket": "data/bracket.json", "articles": "data/articles.json"}, params={"wab": ""}),
     "onoff.html": dict(title="On/off ratings", desc="Nebraska's points per possession scored and allowed with each player on the floor, by game or for the season.",
                        data={"stints": "data/stints.json"}, params={"view": "season", "games": [], "gamesSet": False, "players": [], "playersSet": False}),
     "shots.html": dict(title="Shots & assists", desc="Where Nebraska's shots come from by lineup, how efficient each zone is, and who assists whom.",
@@ -48,6 +48,10 @@ PAGES = {
                      data={"wab": "data/wab.json"}, params={"picks": ""}),
     "rankings.html": dict(title="Rankings", desc="Every Division I team in our rating, wins above bubble and strength of record, with NCAA tournament odds.",
                           data={"rank": "data/rankings.json"}, params={"sort": "rating", "conf": ""}),
+    "articles.html": dict(title="Articles", desc="Columns and analysis on Nebraska men's basketball, built on the site's numbers.",
+                          data={"articles": "data/articles.json"}, params={}),
+    "write.html": dict(title="Writer", desc="Write and publish articles for Nebrasketball Analytics.", data={}, params={},
+                       head_extra='<meta name="robots" content="noindex">\n', scripts=["assets/article.js"]),
     "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 
@@ -60,14 +64,14 @@ TEMPLATE = """<!doctype html>
 <meta name="description" content="{desc}">
 <meta property="og:title" content="{full_title}">
 <meta property="og:description" content="{desc}">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+{head_extra}<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/site.css?v={v_css}">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {site};</script>
 <script>window.SECTIONS = {sections};</script>
 <script src="assets/charts.js?v={v_js}"></script>
-</head>
+{scripts}</head>
 <body>
 <header class="site-header">
   <div class="site-header-inner">
@@ -108,18 +112,140 @@ def version(rel):
 
 
 V_CSS, V_JS = version("assets/site.css"), version("assets/charts.js")
+V_ART = version("assets/article.js")
+
+
+def script_tags(paths):
+    return "".join(f'<script src="{p}?v={V_ART if p.endswith("article.js") else V_JS}"></script>\n' for p in paths)
+
+
+def dock_html(current):
+    return "".join(
+        f'\n    <a class="dock-link" href="{href}" data-section="{key}"' + (' aria-current="page"' if href == current else "") +
+        f'><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg><span>{label}</span></a>'
+        for href, label, key in SECTIONS)
 
 for name, p in PAGES.items():
     body = open(os.path.join(ROOT, "pages", name)).read()
     body = re.sub(r'<meta name="dash-[^"]+"[^>]*>\s*', "", body)
-    dock = "".join(
-        f'\n    <a class="dock-link" href="{href}" data-section="{key}"' + (' aria-current="page"' if href == name else "") +
-        f'><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg><span>{label}</span></a>'
-        for href, label, key in SECTIONS)
+    dock = dock_html(name)
     sections = json.dumps([{"href": h, "label": l, "key": k} for h, l, k in SECTIONS])
     full_title = SITE_NAME if p["title"] == SITE_NAME else f"{p['title']} · {SITE_NAME}"
     html = TEMPLATE.format(full_title=full_title.replace("&", "&amp;"), desc=p["desc"], dock=dock, sections=sections, body=body.strip(),
-                           site=json.dumps({"data": p["data"], "params": p["params"]}), v_css=V_CSS, v_js=V_JS)
+                           site=json.dumps({"data": p["data"], "params": p["params"]}), v_css=V_CSS, v_js=V_JS,
+                           head_extra=p.get("head_extra", ""), scripts=script_tags(p.get("scripts", [])))
     with open(os.path.join(ROOT, "docs", name), "w") as f:
         f.write(html)
     print("wrote docs/" + name)
+
+
+# ---------------------------------------------------------------- articles
+# Each file in articles/ is one article: a block of settings between --- lines, then the text in Markdown.
+# Published articles become docs/articles/<file name>.html and are listed in docs/data/articles.json.
+# Drafts (draft: true) are skipped. The writer page (write.html) edits these files through GitHub.
+import datetime as _dt, html as _html, sys as _sys
+
+SITE_URL = "https://alexzlatic.github.io/nebrasketballanalytics/"
+ART_SRC = os.path.join(ROOT, "articles")
+ART_OUT = os.path.join(ROOT, "docs", "articles")
+DRAFTS = "--drafts" in _sys.argv   # build drafts too, to look at them locally
+
+
+def front_matter(text):
+    m = re.match(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", text, re.S)
+    if not m:
+        return {}, text
+    meta = {}
+    for line in m.group(1).splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            meta[k.strip()] = v.strip()
+    return meta, m.group(2)
+
+
+def nice_date(iso):
+    try:
+        d = _dt.date.fromisoformat(iso[:10])
+        return d.strftime("%b %-d, %Y")
+    except ValueError:
+        return iso
+
+
+ARTICLE_BODY = """<article class="ar-page">
+  <header class="ar-head">
+    <a class="ar-back" href="articles.html">All articles</a>
+    <h1 class="ar-title">{title}</h1>
+    {dek}<div class="ar-meta">{by}<span>{date}</span><span>{minutes} min read</span></div>
+  </header>
+  {hero}<div class="ar-body" id="ar-body"></div>
+  <aside class="ar-more" id="ar-more" hidden><h2>More articles</h2></aside>
+</article>
+<script>window.ARTICLE = {data};</script>
+<script>
+  Article.render(window.ARTICLE.md, document.getElementById('ar-body'), {{ chapters: true }});
+  fetch('data/articles.json', {{ cache: 'no-cache' }}).then((r) => r.json()).then((list) => {{
+    const others = list.filter((a) => a.slug !== window.ARTICLE.slug).slice(0, 3);
+    if (!others.length) return;
+    const box = document.getElementById('ar-more');
+    others.forEach((a) => {{
+      const l = document.createElement('a'); l.href = a.url;
+      const b = document.createElement('b'); b.textContent = a.title; l.appendChild(b);
+      const s = document.createElement('span'); s.textContent = a.dateText; l.appendChild(s);
+      box.appendChild(l);
+    }});
+    box.hidden = false;
+  }}).catch(() => {{}});
+</script>"""
+
+
+def build_articles():
+    os.makedirs(ART_OUT, exist_ok=True)
+    listing, built = [], set()
+    for fn in sorted(os.listdir(ART_SRC)) if os.path.isdir(ART_SRC) else []:
+        if not fn.endswith(".md") or fn.startswith("_"):
+            continue
+        slug = fn[:-3]
+        meta, body = front_matter(open(os.path.join(ART_SRC, fn), encoding="utf-8").read())
+        if meta.get("draft", "").lower() == "true" and not DRAFTS:
+            continue
+        title = meta.get("title") or slug.replace("-", " ").capitalize()
+        dek, author, date = meta.get("dek", ""), meta.get("author", ""), meta.get("date", "")[:10]
+        image, cap = meta.get("image", ""), meta.get("imageCaption", "")
+        words = len([w for w in re.sub(r"```.*?```|\[\[.*?\]\]", " ", body, flags=re.S).split() if re.search(r"\w", w)])
+        minutes = max(1, round(words / 230))
+        e = _html.escape
+        hero = ""
+        if image:
+            hero = (f'<figure class="ar-hero"><img src="{e(image)}" alt="{e(meta.get("imageAlt", cap))}" fetchpriority="high">'
+                    + (f"<figcaption>{e(cap)}</figcaption>" if cap else "") + "</figure>\n  ")
+        page_body = ARTICLE_BODY.format(
+            title=e(title), dek=f'<p class="ar-dek">{e(dek)}</p>\n    ' if dek else "",
+            by=f"<span>By <b>{e(author)}</b></span>" if author else "", date=e(nice_date(date)), minutes=minutes, hero=hero,
+            data=json.dumps({"slug": slug, "md": body}).replace("</", "<\\/"))
+        url = f"articles/{slug}.html"
+        rev = hashlib.sha1(open(os.path.join(ART_SRC, fn), "rb").read()).hexdigest()[:12]
+        head = (f'<base href="../">\n<link rel="canonical" href="{SITE_URL}{url}">\n<meta property="og:type" content="article">\n'
+                f'<meta property="og:url" content="{SITE_URL}{url}">\n<meta name="article-rev" content="{rev}">\n'
+                + (f'<meta property="og:image" content="{SITE_URL}{e(image)}">\n<meta name="twitter:card" content="summary_large_image">\n' if image else ""))
+        out = TEMPLATE.format(full_title=e(title) + " · " + SITE_NAME, desc=e(dek or title), dock=dock_html(None),
+                              sections=json.dumps([{"href": h, "label": l, "key": k} for h, l, k in SECTIONS]), body=page_body,
+                              site=json.dumps({"data": {}, "params": {}}), v_css=V_CSS, v_js=V_JS, head_extra=head,
+                              scripts=script_tags(["assets/article.js"]))
+        with open(os.path.join(ART_OUT, slug + ".html"), "w", encoding="utf-8") as f:
+            f.write(out)
+        built.add(slug + ".html")
+        listing.append({"slug": slug, "url": url, "title": title, "dek": dek, "author": author, "date": date,
+                        "dateText": nice_date(date), "image": image, "imageAlt": meta.get("imageAlt", cap), "minutes": minutes})
+        print("wrote docs/" + url)
+    # An article that was deleted or turned back into a draft comes off the site.
+    for fn in os.listdir(ART_OUT):
+        if fn.endswith(".html") and fn not in built:
+            os.remove(os.path.join(ART_OUT, fn))
+            print("removed docs/articles/" + fn)
+    listing.sort(key=lambda a: (a["date"], a["slug"]), reverse=True)
+    with open(os.path.join(ROOT, "docs", "data", "articles.json"), "w") as f:
+        json.dump(listing, f, indent=1)
+    print(f"{len(listing)} published article(s)")
+
+
+build_articles()

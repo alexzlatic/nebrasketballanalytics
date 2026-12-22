@@ -1,0 +1,542 @@
+<div class="wr-top">
+  <div>
+    <h1>Writer</h1>
+    <button type="button" class="wr-conn" id="conn">Not connected to GitHub</button>
+  </div>
+  <div class="wr-actions">
+    <button type="button" class="btn" id="open">Articles</button>
+    <button type="button" class="btn" id="new">New</button>
+    <button type="button" class="btn" id="save">Save draft</button>
+    <button type="button" class="btn btn-primary" id="publish">Publish</button>
+  </div>
+</div>
+<p class="wr-status" id="status" aria-live="polite"></p>
+
+<div class="wr-tabs" role="tablist" aria-label="Writer view">
+  <button type="button" role="tab" aria-selected="true" data-tab="write">Write</button>
+  <button type="button" role="tab" aria-selected="false" data-tab="preview">Preview</button>
+</div>
+
+<div class="wr-grid" id="grid" data-tab="write">
+  <section class="wr-edit" aria-label="Article">
+    <label class="wr-field"><span>Headline</span><input class="wr-input big" id="f-title" autocomplete="off" placeholder="What the numbers say about…"></label>
+    <label class="wr-field"><span>Subheadline</span><input class="wr-input" id="f-dek" autocomplete="off" placeholder="One sentence that tells readers why this matters"></label>
+    <div class="wr-row">
+      <label class="wr-field"><span>Byline</span><input class="wr-input" id="f-author" autocomplete="name" placeholder="Your name"></label>
+      <label class="wr-field"><span>Date</span><input class="wr-input" id="f-date" type="date"></label>
+    </div>
+    <div class="wr-field">
+      <span>Header image</span>
+      <div class="wr-cover">
+        <img id="cover-img" alt="" hidden>
+        <button type="button" class="btn" id="cover-pick">Choose a photo</button>
+        <button type="button" class="btn" id="cover-clear" hidden>Remove</button>
+      </div>
+      <input class="wr-input" id="f-caption" autocomplete="off" placeholder="Caption and photo credit" hidden>
+    </div>
+
+    <div class="wr-tools" role="toolbar" aria-label="Formatting">
+      <button type="button" class="wr-tool" data-act="h2" title="Section heading">H</button>
+      <button type="button" class="wr-tool" data-act="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button type="button" class="wr-tool" data-act="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button type="button" class="wr-tool" data-act="mark" title="Highlight"><svg viewBox="0 0 24 24"><path d="m9 15 7.5-7.5 3 3L12 18H9z"/><path d="M4 20h16"/></svg></button>
+      <button type="button" class="wr-tool" data-act="link" title="Link (Ctrl+K)"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button>
+      <span class="wr-tool sep" aria-hidden="true"></span>
+      <button type="button" class="wr-tool" data-act="quote" title="Pull quote"><svg viewBox="0 0 24 24"><path d="M5 18V6M10 8h9M10 12h9M10 16h6"/></svg></button>
+      <button type="button" class="wr-tool" data-act="list" title="List"><svg viewBox="0 0 24 24"><path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="17" r=".8"/></svg></button>
+      <button type="button" class="wr-tool" data-act="hr" title="Divider"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+      <span class="wr-tool sep" aria-hidden="true"></span>
+      <button type="button" class="wr-tool" data-act="photo" title="Photo"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>Photo</button>
+      <button type="button" class="wr-tool" data-act="chart" title="Chart"><svg viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg>Chart</button>
+      <button type="button" class="wr-tool" data-act="help" title="Formatting help">?</button>
+    </div>
+    <label class="sr-only" for="f-body">Article text</label>
+    <textarea class="wr-text" id="f-body" spellcheck="true" placeholder="Start writing. Leave a blank line between paragraphs.&#10;&#10;Use the toolbar for headings, quotes, photos and charts."></textarea>
+    <p class="wr-hint" id="count"></p>
+  </section>
+
+  <section class="wr-preview" aria-label="Preview">
+    <article class="ar-page">
+      <header class="ar-head">
+        <h1 class="ar-title" id="p-title"></h1>
+        <p class="ar-dek" id="p-dek"></p>
+        <div class="ar-meta" id="p-meta"></div>
+      </header>
+      <figure class="ar-hero" id="p-hero" hidden><img alt=""><figcaption></figcaption></figure>
+      <div class="ar-body" id="p-body"></div>
+    </article>
+  </section>
+</div>
+
+<input type="file" id="file" accept="image/*" hidden>
+
+<dialog class="wr-dialog" id="dlg-conn">
+  <form method="dialog">
+    <h2>Connect to GitHub</h2>
+    <p>Publishing saves your article to the site's GitHub repository. That takes a key from your GitHub account that can change this one repository and nothing else.</p>
+    <ol>
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub's new token page</a> (fine-grained token).</li>
+      <li>Name it <b>Nebrasketball writer</b> and pick an expiration.</li>
+      <li>Under <b>Repository access</b>, choose <b>Only select repositories</b> and pick <b>nebrasketballanalytics</b>.</li>
+      <li>Under <b>Permissions</b>, set <b>Contents</b> to <b>Read and write</b>.</li>
+      <li>Select <b>Generate token</b>, copy it, and paste it below.</li>
+    </ol>
+    <label class="wr-field"><span>Token</span><input class="wr-input" id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <p class="wr-hint">The token is kept in this browser only, never on the site. Anyone using this browser could publish, so connect only on your own devices.</p>
+    <p class="wr-status" id="conn-msg"></p>
+    <div class="wr-dlg-actions">
+      <button type="button" class="btn" id="disconnect" hidden>Disconnect</button>
+      <button value="cancel" class="btn">Close</button>
+      <button type="button" class="btn btn-primary" id="tok-save">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="wr-dialog" id="dlg-open">
+  <div class="wr-dlg">
+    <h2>Your articles</h2>
+    <div class="wr-list" id="open-list"><p class="wr-hint">Loading…</p></div>
+    <div class="wr-dlg-actions"><button type="button" class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<dialog class="wr-dialog" id="dlg-chart">
+  <div class="wr-dlg">
+    <h2>Add a chart</h2>
+    <p>Site charts redraw from the latest data whenever someone reads the article. To keep a number fixed, use your own chart or a big number.</p>
+    <div class="wr-pick" id="chart-pick">
+      <button type="button" data-chart="wab"><b>Wins above bubble</b><span>Banked so far and the projected path, with seed lines</span></button>
+      <button type="button" data-chart="seeds"><b>Seed odds</b><span>Chance of each seed line</span></button>
+      <button type="button" data-chart="reach"><b>Tournament rounds</b><span>Odds to reach each round</span></button>
+      <button type="button" data-chart="sites"><b>First-weekend sites</b><span>Where Nebraska is likely to play</span></button>
+      <button type="button" data-chart="shots"><b>Shot chart</b><span>Every shot for the team or one player</span></button>
+      <button type="button" data-chart="winprob"><b>Win probability</b><span>How one game swung</span></button>
+      <button type="button" data-chart="stat"><b>Big number</b><span>One figure, large, with a label</span></button>
+      <button type="button" data-chart="custom"><b>Your own chart</b><span>Bars, columns or lines from numbers you type</span></button>
+    </div>
+    <label class="wr-field" id="chart-opt" hidden><span id="chart-opt-label"></span><select class="wr-input" id="chart-sel"></select></label>
+    <div class="wr-dlg-actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn btn-primary" id="chart-add" disabled>Add chart</button></div>
+  </div>
+</dialog>
+
+<dialog class="wr-dialog" id="dlg-help">
+  <div class="wr-dlg wr-help">
+    <h2>Formatting</h2>
+    <p>Write in plain text. Leave a blank line between paragraphs. The toolbar adds all of this for you.</p>
+    <h3>Text</h3>
+    <pre>## Section heading
+**bold**  *italic*  ==highlight==
+[link text](https://example.com)
+> A pull quote
+> -- Who said it
+- List item
+---   (a divider)</pre>
+    <h3>Photos</h3>
+    <pre>![Caption shown under the photo](articles/img/photo.jpg)</pre>
+    <h3>Site charts</h3>
+    <pre>[[wab]]  [[seeds]]  [[reach]]  [[sites]]
+[[shots Trevan Leonhardt]]   [[shots]] for the team
+[[winprob Iowa]]   by opponent, or a game id
+[[stat +6.5 | Projected wins above bubble | As of Dec. 21]]</pre>
+    <h3>Your own chart</h3>
+    <pre>```chart
+type: bar
+title: Points per shot by zone
+labels: Rim, Short 2, Long 2, Corner 3, Above the break 3
+Nebraska: 1.31, 0.88, 0.79, 1.18, 1.05
+unit: pts
+highlight: Rim
+source: ESPN play-by-play
+```</pre>
+    <p>Type can be <code>bar</code> (sideways bars), <code>column</code> or <code>line</code>. Add more lines like <code>Big Ten: 1.2, 0.9…</code> to compare series. <code>unit</code> can be <code>%</code>, <code>+</code> (shows a plus on positive numbers) or any word.</p>
+    <h3>Tables</h3>
+    <pre>| Player | Points | PPP |
+|---|--:|--:|
+| Leonhardt | 14.2 | 1.12 |</pre>
+    <div class="wr-dlg-actions"><button type="button" class="btn" data-close>Close</button></div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const GH = { owner: 'alexzlatic', repo: 'nebrasketballanalytics', branch: 'main' };
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
+  };
+  const F = { title: $('f-title'), dek: $('f-dek'), author: $('f-author'), date: $('f-date'), caption: $('f-caption'), body: $('f-body') };
+  const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const blank = () => ({ slug: '', sha: null, live: false, title: '', dek: '', author: store.get('nba.writer.author') || '', date: today(), image: '', imageCaption: '', body: '' });
+  let doc = blank();
+  const localImages = {};     // repository path -> object URL, so new photos show before the site republishes
+  const status = (msg, bad, html) => { const s = $('status'); s.classList.toggle('bad', !!bad); html ? (s.innerHTML = msg) : (s.textContent = msg || ''); };
+  const slugify = (t) => t.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'article';
+  const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').trim();
+
+  // ------------------------------------------------------------------ the article file
+  function compose(draft) {
+    const lines = ['---', `title: ${oneLine(doc.title)}`];
+    if (doc.dek) lines.push(`dek: ${oneLine(doc.dek)}`);
+    if (doc.author) lines.push(`author: ${oneLine(doc.author)}`);
+    lines.push(`date: ${doc.date || today()}`);
+    if (doc.image) { lines.push(`image: ${doc.image}`); if (doc.imageCaption) lines.push(`imageCaption: ${oneLine(doc.imageCaption)}`); }
+    lines.push(`draft: ${draft ? 'true' : 'false'}`, '---', '');
+    return lines.join('\n') + doc.body.replace(/\s+$/, '') + '\n';
+  }
+  function decompose(text) {
+    const m = text.match(/^---\s*\n([\s\S]*?)\n---\s*\n?([\s\S]*)$/);
+    const meta = {};
+    if (m) m[1].split('\n').forEach((l) => { const i = l.indexOf(':'); if (i > 0) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim(); });
+    return { meta, body: m ? m[2] : text };
+  }
+
+  // ------------------------------------------------------------------ editor <-> doc
+  const keyOf = () => 'nba.writer.doc.' + (doc.slug || 'new');
+  function fill() {
+    F.title.value = doc.title; F.dek.value = doc.dek; F.author.value = doc.author; F.date.value = doc.date;
+    F.caption.value = doc.imageCaption; F.body.value = doc.body;
+    cover(); preview(true);
+  }
+  function save() {
+    store.set(keyOf(), JSON.stringify(doc));
+    store.set('nba.writer.current', doc.slug || 'new');
+  }
+  Object.entries(F).forEach(([k, el]) => el.addEventListener('input', () => {
+    if (k === 'caption') doc.imageCaption = el.value; else doc[k] = el.value;
+    if (k === 'author') store.set('nba.writer.author', el.value);
+    save(); preview();
+  }));
+  function cover() {
+    const img = $('cover-img');
+    img.hidden = !doc.image; $('cover-clear').hidden = !doc.image; F.caption.hidden = !doc.image;
+    $('cover-pick').textContent = doc.image ? 'Change photo' : 'Choose a photo';
+    if (doc.image) img.src = localImages[doc.image] || doc.image;
+  }
+  $('cover-clear').addEventListener('click', () => { doc.image = ''; doc.imageCaption = ''; F.caption.value = ''; save(); cover(); preview(); });
+
+  // ------------------------------------------------------------------ preview
+  let timer = null;
+  function preview(now) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      $('p-title').textContent = doc.title || 'Headline';
+      $('p-title').style.opacity = doc.title ? 1 : 0.35;
+      $('p-dek').textContent = doc.dek; $('p-dek').hidden = !doc.dek;
+      const meta = $('p-meta'); meta.replaceChildren();
+      if (doc.author) { const s = document.createElement('span'); s.append('By '); const b = document.createElement('b'); b.textContent = doc.author; s.appendChild(b); meta.appendChild(s); }
+      const d = document.createElement('span'); d.textContent = doc.date ? new Date(doc.date + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''; meta.appendChild(d);
+      const r = document.createElement('span'); r.textContent = `${Article.minutes(doc.body)} min read`; meta.appendChild(r);
+      const hero = $('p-hero'); hero.hidden = !doc.image;
+      if (doc.image) { hero.querySelector('img').src = localImages[doc.image] || doc.image; hero.querySelector('figcaption').textContent = doc.imageCaption; }
+      Article.render(doc.body, $('p-body'), { resolve: (src) => localImages[src] || src });
+      const w = Article.words(doc.body);
+      $('count').textContent = w ? `${w.toLocaleString()} words, about ${Article.minutes(doc.body)} min to read. Saved on this device as you type.` : '';
+    }, now ? 0 : 350);
+  }
+
+  // Phone and tablet: one pane at a time.
+  document.querySelectorAll('.wr-tabs button').forEach((b) => b.addEventListener('click', () => {
+    document.querySelectorAll('.wr-tabs button').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    $('grid').dataset.tab = b.dataset.tab;
+    if (b.dataset.tab === 'preview') { preview(true); window.scrollTo({ top: 0 }); }
+  }));
+
+  // ------------------------------------------------------------------ toolbar
+  const ta = F.body;
+  function edit(fn) {
+    const s = ta.selectionStart, e = ta.selectionEnd, v = ta.value;
+    const [text, selA, selB] = fn(v.slice(0, s), v.slice(s, e), v.slice(e));
+    ta.focus();
+    ta.setRangeText(text, s, e, 'end');
+    if (selA != null) ta.setSelectionRange(s + selA, s + selB);
+    ta.dispatchEvent(new Event('input'));
+  }
+  const wrap = (a, b, ph) => edit((pre, sel) => { const t = sel || ph; return [a + t + b, a.length, a.length + t.length]; });
+  // Puts a block on lines of its own, with a blank line around it.
+  const block = (text, selFrom, selLen) => {
+    // Never inside a chart block: move past its closing ```.
+    const v = ta.value, at0 = ta.selectionEnd, before = v.slice(0, at0);
+    if (((before.match(/^```/gm) || []).length) % 2 === 1) {
+      const close = v.indexOf('\n```', at0); const end = close < 0 ? v.length : v.indexOf('\n', close + 4) < 0 ? v.length : v.indexOf('\n', close + 4);
+      ta.setSelectionRange(end, end);
+    } else if (ta.selectionStart === ta.selectionEnd) {
+      // In the middle of a paragraph: go to its end.
+      const nl = v.indexOf('\n', at0); const end = nl < 0 ? v.length : nl;
+      if (v.slice(at0, end).trim()) ta.setSelectionRange(end, end);
+    }
+    blockAt(text, selFrom, selLen);
+  };
+  const blockAt = (text, selFrom, selLen) => edit((pre, sel, post) => {
+    const lead = !pre || /\n\n$/.test(pre) ? '' : /\n$/.test(pre) ? '\n' : '\n\n';
+    const tail = !post || /^\n\n/.test(post) ? '' : /^\n/.test(post) ? '\n' : '\n\n';
+    const at = lead.length + (selFrom == null ? text.length : selFrom);
+    return [lead + text + tail, at, at + (selLen || 0)];
+  });
+  // Adds a prefix to every selected line (or the current line).
+  function prefix(p) {
+    const v = ta.value; let s = ta.selectionStart, e = ta.selectionEnd;
+    s = v.lastIndexOf('\n', s - 1) + 1; const nl = v.indexOf('\n', e); e = nl < 0 ? v.length : nl;
+    ta.setSelectionRange(s, e);
+    edit((pre, sel) => {
+      const lines = (sel || '').split('\n');
+      const on = lines.every((l) => l.startsWith(p));
+      const t = lines.map((l) => (on ? l.slice(p.length) : l.replace(/^(#{1,3} |> |- )/, '') ? p + l.replace(/^(#{1,3} |> |- )/, '') : p)).join('\n');
+      return [t, t.length, t.length];
+    });
+  }
+  const ACTS = {
+    // On an empty line or a selection, make it a heading; at the end of a paragraph, start a new heading below it.
+    h2: () => {
+      const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1, le = v.indexOf('\n', a) < 0 ? v.length : v.indexOf('\n', a);
+      if (ta.selectionStart === ta.selectionEnd && v.slice(ls, le).trim() && !/^#{1,3} /.test(v.slice(ls, le))) block('## Section heading', 3, 15);
+      else prefix('## ');
+    },
+    bold: () => wrap('**', '**', 'bold text'),
+    italic: () => wrap('*', '*', 'italic text'),
+    mark: () => wrap('==', '==', 'highlighted text'),
+    link: () => edit((pre, sel) => { const t = sel || 'link text'; const u = 'https://'; return [`[${t}](${u})`, t.length + 3, t.length + 3 + u.length]; }),
+    quote: () => (ta.selectionStart === ta.selectionEnd ? block('> A line worth pulling out\n> -- Who said it', 2, 24) : prefix('> ')),
+    list: () => prefix('- '),
+    hr: () => block('---'),
+    photo: () => pickPhoto('inline'),
+    chart: () => openChart(),
+    help: () => $('dlg-help').showModal(),
+  };
+  document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', () => ACTS[b.dataset.act]()));
+  ta.addEventListener('keydown', (e) => {
+    if (!(e.metaKey || e.ctrlKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === 'b') { e.preventDefault(); ACTS.bold(); } else if (k === 'i') { e.preventDefault(); ACTS.italic(); } else if (k === 'k') { e.preventDefault(); ACTS.link(); }
+  });
+  document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); commit(true); } });
+  document.querySelectorAll('dialog [data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
+
+  // ------------------------------------------------------------------ GitHub
+  const token = () => store.get('nba.writer.token');
+  async function gh(path, opts = {}) {
+    const r = await fetch(`https://api.github.com/repos/${GH.owner}/${GH.repo}${path ? '/' + path : ''}`, {
+      ...opts, cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', Authorization: `Bearer ${token()}`, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+    });
+    if (r.status === 404) return null;
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const err = new Error(j.message || `GitHub said ${r.status}`); err.status = r.status; throw err; }
+    return j;
+  }
+  const b64 = (s) => { const bytes = new TextEncoder().encode(s); let bin = ''; bytes.forEach((b) => { bin += String.fromCharCode(b); }); return btoa(bin); };
+  const unb64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+  const put = (path, content64, message, sha) => gh(`contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: content64, branch: GH.branch, ...(sha ? { sha } : {}) }) });
+
+  function showConn() {
+    const on = !!token();
+    $('conn').classList.toggle('on', on);
+    $('conn').textContent = on ? (store.get('nba.writer.login') ? `Connected to GitHub as ${store.get('nba.writer.login')}` : 'Connected to GitHub') : 'Not connected to GitHub';
+    $('disconnect').hidden = !on;
+  }
+  $('conn').addEventListener('click', () => { $('conn-msg').textContent = ''; $('tok').value = ''; $('dlg-conn').showModal(); });
+  $('disconnect').addEventListener('click', () => { store.set('nba.writer.token', null); store.set('nba.writer.login', null); showConn(); $('conn-msg').textContent = 'Disconnected. The token is gone from this browser.'; });
+  $('tok-save').addEventListener('click', async () => {
+    const t = $('tok').value.trim(), msg = $('conn-msg');
+    if (!t) { msg.textContent = 'Paste the token first.'; return; }
+    msg.classList.remove('bad'); msg.textContent = 'Checking…';
+    const old = token(); store.set('nba.writer.token', t);
+    try {
+      const repo = await gh('');
+      if (!repo) throw new Error("This token can't see the nebrasketballanalytics repository. Check Repository access.");
+      if (!repo.permissions || !repo.permissions.push) throw new Error('This token can read the repository but not change it. Set Contents to Read and write.');
+      const u = await fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${t}` } }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      store.set('nba.writer.login', u.login || '');
+      showConn(); $('tok').value = ''; $('dlg-conn').close(); status('Connected. Publish whenever you are ready.');
+    } catch (e) {
+      store.set('nba.writer.token', old); showConn();
+      msg.classList.add('bad'); msg.textContent = e.status === 401 ? 'GitHub did not accept that token. Copy it again and paste the whole thing.' : e.message;
+    }
+  });
+
+  // ------------------------------------------------------------------ photos
+  let photoMode = 'inline';
+  function pickPhoto(mode) {
+    if (!token()) { status('Connect to GitHub to add photos. They are stored with the site.', true); $('dlg-conn').showModal(); return; }
+    photoMode = mode; $('file').value = ''; $('file').click();
+  }
+  $('cover-pick').addEventListener('click', () => pickPhoto('cover'));
+  // Shrinks big phone photos before upload: at most 2000 px wide, as JPEG.
+  function shrink(file, maxW) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => {
+        const k = Math.min(1, maxW / img.naturalWidth), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob((b) => (b ? res(b) : rej(new Error("Couldn't read that photo."))), 'image/jpeg', 0.84);
+      };
+      img.onerror = () => rej(new Error("Couldn't open that file as a photo."));
+      img.src = url;
+    });
+  }
+  $('file').addEventListener('change', async () => {
+    const file = $('file').files[0]; if (!file) return;
+    const mode = photoMode;
+    try {
+      status('Adding the photo…');
+      const blob = await shrink(file, mode === 'cover' ? 2000 : 1800);
+      const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+      const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+      const name = `${slugify(doc.title || 'photo').slice(0, 40)}-${stamp}.jpg`;
+      await put(`docs/articles/img/${name}`, data, `Add photo ${name}`);
+      const path = `articles/img/${name}`;
+      localImages[path] = URL.createObjectURL(blob);
+      if (mode === 'cover') { doc.image = path; save(); cover(); preview(); F.caption.focus(); }
+      else block(`![Caption](${path})`, 2, 7);
+      status('Photo added. Write a caption for it.');
+    } catch (e) { status(`The photo didn't upload: ${e.message}`, true); }
+  });
+
+  // ------------------------------------------------------------------ charts
+  let chartKind = null;
+  const loadJSON = (n) => fetch(`data/${n}.json`, { cache: 'no-cache' }).then((r) => r.json());
+  function openChart() {
+    chartKind = null; $('chart-add').disabled = true; $('chart-opt').hidden = true;
+    document.querySelectorAll('#chart-pick button').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    $('dlg-chart').showModal();
+  }
+  document.querySelectorAll('#chart-pick button').forEach((b) => b.addEventListener('click', async () => {
+    chartKind = b.dataset.chart;
+    document.querySelectorAll('#chart-pick button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    const opt = $('chart-opt'), sel = $('chart-sel');
+    $('chart-add').disabled = false; opt.hidden = true;
+    if (chartKind === 'shots' || chartKind === 'winprob') {
+      opt.hidden = false; sel.replaceChildren(new Option('Loading…', '')); $('chart-add').disabled = true;
+      if (chartKind === 'shots') {
+        $('chart-opt-label').textContent = 'Whose shots';
+        const d = await loadJSON('shots');
+        const counts = d3.rollups(d.rows.filter((r) => r.Side === 'Nebraska'), (v) => v.length, (r) => r.Shooter).sort((a, c) => c[1] - a[1]);
+        sel.replaceChildren(new Option('The whole team', ''), ...counts.map(([n, c]) => new Option(`${n} (${c} shots)`, n)));
+      } else {
+        $('chart-opt-label').textContent = 'Which game';
+        const d = await loadJSON('winprob');
+        sel.replaceChildren(...d.games.slice().reverse().map((g) => new Option(`${new Date(g.Date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' })}, ${g.Site === 'Away' ? 'at ' : ''}${g.Opponent} (${g.Result})`, g.Game)));
+      }
+      $('chart-add').disabled = false;
+    }
+  }));
+  $('chart-add').addEventListener('click', () => {
+    const v = $('chart-sel').value, k = chartKind;
+    $('dlg-chart').close();
+    if (k === 'stat') block('[[stat +6.5 | What the number means | Optional note or date]]', 7, 4);
+    else if (k === 'custom') block('```chart\ntype: bar\ntitle: Your chart title\nlabels: First, Second, Third\nNebraska: 10, 20, 15\nunit: \nsource: \n```', 26, 16);
+    else if (k === 'shots') block(`[[shots${v ? ' ' + v : ''}]]`);
+    else if (k === 'winprob') block(`[[winprob ${v}]]`);
+    else block(`[[${k}]]`);
+    status(k === 'custom' ? 'Change the title, labels and numbers. The preview updates as you type.' : 'Chart added. It shows in the preview.');
+  });
+
+  // ------------------------------------------------------------------ open, new
+  $('new').addEventListener('click', () => {
+    if (doc.body.trim() && !doc.sha && !confirm('Start a new article? This one stays saved on this device under Articles.')) return;
+    save(); doc = blank(); fill(); save(); status('New article.'); F.title.focus();
+  });
+  $('open').addEventListener('click', async () => {
+    const box = $('open-list'); box.replaceChildren(); $('dlg-open').showModal();
+    const items = new Map();
+    // Unsaved work on this device.
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i); if (!k || !k.startsWith('nba.writer.doc.')) continue;
+      try { const d = JSON.parse(store.get(k)); items.set(d.slug || 'new', { local: d, title: d.title || 'Untitled', note: d.sha ? 'Saved' : 'On this device only' }); } catch (e) {}
+    }
+    if (token()) {
+      box.append(Object.assign(document.createElement('p'), { className: 'wr-hint', textContent: 'Loading from GitHub…' }));
+      try {
+        const files = (await gh('contents/articles')) || [];
+        const got = await Promise.all(files.filter((f) => f.name.endsWith('.md') && !f.name.startsWith('_')).map((f) => gh(`contents/${f.path}`)));
+        got.filter(Boolean).forEach((f) => {
+          const text = unb64(f.content), { meta } = decompose(text), slug = f.name.slice(0, -3);
+          items.set(slug, { ...(items.get(slug) || {}), remote: { text, sha: f.sha, slug }, title: meta.title || slug, note: (meta.draft === 'true' ? 'Draft' : 'Published') + (meta.date ? `, ${meta.date}` : '') });
+        });
+      } catch (e) { status(`Couldn't load articles from GitHub: ${e.message}`, true); }
+    }
+    box.replaceChildren();
+    if (!items.size) { box.append(Object.assign(document.createElement('p'), { className: 'wr-hint', textContent: 'Nothing yet. Close this and start writing.' })); return; }
+    [...items.entries()].forEach(([slug, it]) => {
+      const b = document.createElement('button'); b.type = 'button';
+      const t = document.createElement('b'); t.textContent = it.title; const s = document.createElement('span'); s.textContent = it.note;
+      b.append(t, s);
+      b.addEventListener('click', () => { load(it); $('dlg-open').close(); });
+      box.appendChild(b);
+    });
+  });
+  function load(it) {
+    save();
+    if (it.remote) {
+      const { meta, body } = decompose(it.remote.text);
+      const remoteDoc = { slug: it.remote.slug, sha: it.remote.sha, live: meta.draft !== 'true', title: meta.title || '', dek: meta.dek || '', author: meta.author || '',
+        date: meta.date || today(), image: meta.image || '', imageCaption: meta.imageCaption || '', body: body.replace(/\n$/, '') };
+      // Changes made on this device since the last save win, if there are any.
+      const local = it.local && it.local.sha === it.remote.sha ? it.local : null;
+      doc = local || remoteDoc;
+      if (it.local && it.local.sha !== it.remote.sha) status('Loaded the copy on GitHub. It was changed since this device last saved it.');
+    } else doc = it.local;
+    fill(); save();
+    if (!it.local || it.remote) status(`Editing "${doc.title || 'Untitled'}".`);
+  }
+
+  // ------------------------------------------------------------------ save and publish
+  const sha1 = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(text)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  let busy = false;
+  async function commit(draft) {
+    if (busy) return;
+    if (!doc.title.trim()) { status('Add a headline first.', true); F.title.focus(); return; }
+    if (!token()) { status('Connect to GitHub to save to the site. Your writing is already saved on this device.', true); $('dlg-conn').showModal(); return; }
+    if (draft && doc.live && !confirm('Saving as a draft takes this article off the site until you publish it again. Continue?')) return;
+    busy = true; status(draft ? 'Saving…' : 'Publishing…');
+    try {
+      const oldKey = keyOf();
+      if (!doc.slug) {
+        let slug = slugify(doc.title), n = 1;
+        while (await gh(`contents/articles/${slug}.md`)) slug = `${slugify(doc.title)}-${++n}`;
+        doc.slug = slug;
+      }
+      const text = compose(draft);
+      let res;
+      try { res = await put(`articles/${doc.slug}.md`, b64(text), `${draft ? 'Save draft' : 'Publish'}: ${oneLine(doc.title)}`, doc.sha); }
+      catch (e) {
+        if (e.status !== 409 && e.status !== 422) throw e;
+        const cur = await gh(`contents/articles/${doc.slug}.md`);
+        res = await put(`articles/${doc.slug}.md`, b64(text), `${draft ? 'Save draft' : 'Publish'}: ${oneLine(doc.title)}`, cur && cur.sha);
+      }
+      doc.sha = res.content.sha; doc.live = !draft;
+      if (oldKey !== keyOf()) store.set(oldKey, null);
+      save();
+      const url = `articles/${doc.slug}.html`;
+      if (draft) { status('Draft saved to GitHub. It is not on the site.'); return; }
+      status(`Published. The page is being built and goes live in about a minute: <a href="${url}" target="_blank" rel="noopener">${url}</a>`, false, true);
+      watchLive(url, (await sha1(text)).slice(0, 12));
+    } catch (e) {
+      status(e.status === 401 ? 'GitHub turned down the token (it may have expired). Connect again.' : `That didn't save: ${e.message}. Your writing is still saved on this device.`, true);
+    } finally { busy = false; }
+  }
+  // Checks the published page until it shows this version.
+  function watchLive(url, rev) {
+    let tries = 0;
+    const tick = async () => {
+      tries++;
+      try {
+        const html = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''));
+        if (html.includes(`name="article-rev" content="${rev}"`)) { status(`Live now: <a href="${url}" target="_blank" rel="noopener">open the article</a>`, false, true); return; }
+      } catch (e) {}
+      if (tries < 40) setTimeout(tick, 8000);
+      else status(`Saved and building. It's taking longer than usual; check the Actions tab on GitHub. <a href="${url}" target="_blank" rel="noopener">Article link</a>`, false, true);
+    };
+    setTimeout(tick, 20000);
+  }
+  $('save').addEventListener('click', () => commit(true));
+  $('publish').addEventListener('click', () => commit(false));
+
+  // ------------------------------------------------------------------ start
+  showConn();
+  try { const cur = store.get('nba.writer.current'); const saved = cur && store.get('nba.writer.doc.' + cur); if (saved) doc = { ...blank(), ...JSON.parse(saved) }; } catch (e) {}
+  fill();
+})();
+</script>
