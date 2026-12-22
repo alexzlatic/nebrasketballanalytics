@@ -30,10 +30,12 @@ SB_CACHE = os.path.join(CACHE, "scoreboard")
 CAP = 40.0           # margin cap for the rating fit (a backtest on this season liked 40 over 15-25)
 PRIOR_GAMES = 1.5    # ridge: always shrink each rating a little, as if it had played 1.5 games at its prior
 HOME = 3.3           # home-court edge in points, fixed at the usual modern college value
-# Preseason prior: last season's final rating, pulled 15% back toward average (rosters turn over),
+MISMATCH_POINTS = 12.0  # see game_weight: chosen by backtest, with KenPom and Torvik's approach as the guide
+MISMATCH_FLOOR = 0.35
+# Preseason prior: last season's final rating, pulled 30% back toward average (rosters turn over),
 # worth PRESEASON_GAMES extra games on opening day and fading to nothing over PRESEASON_DAYS.
-PRESEASON_KEEP = 0.85
-PRESEASON_GAMES = 8.0
+PRESEASON_KEEP = 0.7
+PRESEASON_GAMES = 6.0
 PRESEASON_DAYS = 90
 NEW_TEAM_PRIOR = -5.0  # a team with no rating last season starts a little below average
 NON_DI = "NONDI"
@@ -141,27 +143,44 @@ def load_games(dates):
 
 # ---------------------------------------------------------------- rating
 
+def game_weight(expected, margin):
+    """Like KenPom and Torvik, an expected mismatch counts for less: a game expected to be decided by
+    MISMATCH_POINTS counts about half as much as a toss-up, and never less than MISMATCH_FLOOR.
+    An upset keeps full weight."""
+    if margin * expected < 0:
+        return 1.0
+    return MISMATCH_FLOOR + (1 - MISMATCH_FLOOR) / (1 + (abs(expected) / MISMATCH_POINTS) ** 2)
+
+
 def fit(finals, teams, prior=None, prior_w=PRIOR_GAMES, home=HOME):
-    """Ratings from capped margins, each team shrunk toward its prior (0 if none) with weight prior_w games."""
+    """Ratings from capped margins, each team shrunk toward its prior (0 if none) with weight prior_w games.
+    Game weights depend on the expected margin, so the fit is repeated a few times as the ratings settle."""
     key = lambda t: t if t in teams else NON_DI
     prior = prior or {}
     r = defaultdict(float)
     h = home
-    for _ in range(300):
-        num, den = defaultdict(float), defaultdict(float)
-        for g in finals:
-            a, b = key(g["home"]), key(g["away"])
-            m = max(-CAP, min(CAP, g["hs"] - g["as"]))
-            ha = 0.0 if g["neutral"] else h
-            num[a] += m - ha + r[b]; den[a] += 1
-            num[b] += -m + ha + r[a]; den[b] += 1
-        new = {t: (num[t] + prior_w * prior.get(t, 0.0)) / (den[t] + prior_w) for t in den}
-        mean = sum(v for t, v in new.items() if t != NON_DI) / max(1, sum(1 for t in new if t != NON_DI))
-        new = {t: v - mean for t, v in new.items()}
-        delta = max(abs(new[t] - r[t]) for t in new)
-        r = defaultdict(float, new)
-        if delta < 1e-6:
-            break
+    w = {g["id"]: 1.0 for g in finals}
+    for outer in range(5):
+        for _ in range(300):
+            num, den = defaultdict(float), defaultdict(float)
+            for g in finals:
+                a, b = key(g["home"]), key(g["away"])
+                m = max(-CAP, min(CAP, g["hs"] - g["as"]))
+                ha = 0.0 if g["neutral"] else h
+                wt = w[g["id"]]
+                num[a] += wt * (m - ha + r[b]); den[a] += wt
+                num[b] += wt * (-m + ha + r[a]); den[b] += wt
+            new = {t: (num[t] + prior_w * prior.get(t, 0.0)) / (den[t] + prior_w) for t in den}
+            mean = sum(v for t, v in new.items() if t != NON_DI) / max(1, sum(1 for t in new if t != NON_DI))
+            new = {t: v - mean for t, v in new.items()}
+            delta = max(abs(new[t] - r[t]) for t in new)
+            r = defaultdict(float, new)
+            if delta < 1e-5:
+                break
+        w = {g["id"]: game_weight(r[key(g["home"])] - r[key(g["away"])] + (0.0 if g["neutral"] else h), g["hs"] - g["as"]) for g in finals}
+    eff = defaultdict(float)
+    for g in finals:
+        eff[key(g["home"])] += w[g["id"]]; eff[key(g["away"])] += w[g["id"]]
     # Game-to-game spread, measured on D-I vs D-I games that weren't expected blowouts
     # (mismatches against non-D-I teams would inflate it and flatten every win probability).
     resid = []
@@ -172,10 +191,7 @@ def fit(finals, teams, prior=None, prior_w=PRIOR_GAMES, home=HOME):
         if abs(exp) < 15:
             resid.append((g["hs"] - g["as"]) - exp)
     sigma = math.sqrt(sum(x * x for x in resid) / max(1, len(resid))) if resid else 11.0
-    n = defaultdict(int)
-    for g in finals:
-        n[key(g["home"])] += 1; n[key(g["away"])] += 1
-    return dict(r), h, sigma, dict(n)
+    return dict(r), h, sigma, dict(eff)
 
 
 def win_prob(diff, sigma):

@@ -25,6 +25,7 @@ from collections import Counter, defaultdict
 import numpy as np
 
 SIMS = 8000
+MISMATCH_POINTS, MISMATCH_FLOOR = 12.0, 0.35   # kept in step with team.py
 FIELD, AUTOS = 76, 32
 BUBBLE_RANK = 50          # roughly the last at-large team in a 76-team field
 TOP25 = 25
@@ -121,11 +122,14 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
         m = true[:, a] - true[:, b] + ha + rng.standard_normal(S) * sigma
         win = m > 0
         mc = np.clip(m, -cap, cap)
-        d = mc - (R[:, a] - R[:, b] + ha)
+        exp = R[:, a] - R[:, b] + ha
+        d = mc - exp
+        # Same weighting as the rating fit: an expected mismatch moves the ratings less.
+        gw = np.where(m * exp < 0, 1.0, MISMATCH_FLOOR + (1 - MISMATCH_FLOOR) / (1 + (np.abs(exp) / MISMATCH_POINTS) ** 2))
         w = prior_w_at(g["date"])
-        R[:, a] += d / (N[:, a] + w + 1)
-        R[:, b] -= d / (N[:, b] + w + 1)
-        N[:, a] += 1; N[:, b] += 1
+        R[:, a] += gw * d / (N[:, a] + w + gw)
+        R[:, b] -= gw * d / (N[:, b] + w + gw)
+        N[:, a] += gw; N[:, b] += gw
         wins[:, a] += win; losses[:, a] += ~win
         wins[:, b] += ~win; losses[:, b] += win
         if g["conf"]:
@@ -273,6 +277,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
         filled = {rg: set() for rg in REGIONS}
         conf_regions = defaultdict(list)
         site_load = Counter()
+        placed = {}
         for line in range(1, 5):
             group = [slots[k][0] for k in range((line - 1) * 4, line * 4)]
             rg_of = place_line(group, [ids[i] for i in group], [conf_ix[i] for i in group], conf_regions, dist_reg)
@@ -281,7 +286,15 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
             for i in group:
                 t = ids[i]; rg = region_of[i]
                 so = sorted((st for st in FIRST_WEEKEND if site_load[st] < 2 and t not in HOME_COURT_BAN.get(st, ())), key=lambda st: dist_site[st][t])
-                st = so[0]; site_of[(rg, line)] = st; site_load[st] += 1
+                if so:
+                    st = so[0]
+                else:
+                    # Only this team's home arena is left: trade sites with an earlier team that can play there.
+                    free = next(x for x in FIRST_WEEKEND if site_load[x] < 2)
+                    swap = next(k for k, v in placed.items() if v != free and ids[k[2]] not in HOME_COURT_BAN.get(free, ()))
+                    st = site_of[swap[:2]]
+                    site_of[swap[:2]] = free; placed[swap] = free
+                site_of[(rg, line)] = st; site_load[st] += 1; placed[(rg, line, i)] = st
         # Region strength: by the seed-list spot of each region's 1 seed.
         strong = sorted(REGIONS, key=lambda rg: next(k for k in range(4) if region_of[slots[k][0]] == rg))
         bracket = {rg: {} for rg in REGIONS}
