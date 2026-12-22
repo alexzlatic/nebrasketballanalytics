@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wins above bubble · Nebrasketball Analytics</title>
+<meta name="description" content="Nebraska's projected wins above bubble through Selection Sunday, with seed lines, and a game picker that updates the tournament projection.">
+<meta property="og:title" content="Wins above bubble · Nebrasketball Analytics">
+<meta property="og:description" content="Nebraska's projected wins above bubble through Selection Sunday, with seed lines, and a game picker that updates the tournament projection.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css?v=a98b67daa1">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>window.SITE = {"data": {"wab": "data/wab.json"}, "params": {"picks": ""}};</script>
+<script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "road.html", "label": "March", "key": "road"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
+<script src="assets/charts.js?v=5745f9278c"></script>
+</head>
+<body>
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="site-brand" href="index.html" aria-label="Nebrasketball Analytics, home">
+      <svg class="site-brand-mark" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.6" fill="none" stroke="#d00000" stroke-width="1.8"/><path d="M10 1.4v17.2M1.4 10h17.2M4 4.2c3.3 3.2 3.3 8.4 0 11.6M16 4.2c-3.3 3.2-3.3 8.4 0 11.6" fill="none" stroke="#d00000" stroke-width="1.3"/></svg>
+      <span class="site-brand-name">Nebrasketball <span>Analytics</span></span>
+    </a>
+    <span class="site-stamp" data-updated="data/meta.json"></span>
+  </div>
+</header>
+<main class="site-main" id="dash-root">
+<div class="a-wrap wb">
+  <section id="top" data-chapter="WAB path">
+    <h1 class="a-title">Wins above bubble</h1>
+    <p class="rd-lede" data-draw="wbLede">Where Nebraska's résumé is headed, and what each result does to it.</p>
+  </section>
+
+  <section class="a-card wb-feature" id="chart" data-chapter="The path" aria-labelledby="wb-chart-title">
+    <div class="rd-head">
+      <h2 id="wb-chart-title">The road to Selection Sunday</h2>
+      <div class="wb-legend" aria-hidden="true"><span><i class="lg-actual"></i>Banked</span><span><i class="wb-lg-med"></i>Projected average</span><span><i class="wb-lg-band"></i>Middle half / 80% of outcomes</span></div>
+    </div>
+    <div class="wb-chart" data-draw="wbChart"></div>
+    <div class="wb-tiles" data-draw="wbTiles" aria-live="polite"></div>
+  </section>
+
+  <section class="a-card" id="picker" data-chapter="Pick the results" aria-labelledby="wb-pick-title">
+    <div class="rd-head">
+      <h2 id="wb-pick-title">Pick the results</h2>
+      <div class="wb-quick">
+        <button type="button" class="btn" data-quick="fav">Pick the favorites</button>
+        <button type="button" class="btn" data-quick="win">Win out</button>
+        <button type="button" class="btn" data-quick="clear">Clear</button>
+      </div>
+    </div>
+    <p class="a-sub">Set any game to a win or a loss. Games left open are simulated. The chart and the tournament odds update as you go.</p>
+    <div class="wb-grid">
+      <div class="wb-games" data-draw="wbGames" role="list"></div>
+      <aside class="wb-proj" aria-labelledby="wb-proj-title">
+        <h3 id="wb-proj-title">Tournament projection</h3>
+        <p class="wb-proj-sub" data-draw="wbProjSub"></p>
+        <div data-draw="wbProj"></div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<script>
+  window.WB = {
+    d: () => { const x = dash.data('wab'); return x.status === 'ok' && x.meta ? x.meta : null; },
+    el: (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    sg: (v, n = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(n),
+    pct: (p) => (p >= 0.995 && p < 1 ? '>99%' : p > 0 && p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),
+    day: (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' }),
+    reduce: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    picks: () => {
+      const d = WB.d(); const s = dash.params().picks || '';
+      return d ? d.future.map((_, i) => (s[i] === 'W' || s[i] === 'L' ? s[i] : null)) : [];
+    },
+    setPick: (i, v) => {
+      const d = WB.d(); const cur = WB.picks();
+      cur[i] = v;
+      const str = cur.map((x) => x || '.').join('').replace(/\.+$/, '');
+      dash.setParams({ picks: str });
+    },
+    phi: (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)); const dd = 0.3989423 * Math.exp(-x * x / 2); const p = dd * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; },
+    // Simulate the rest of the season under the picks: one shared draw of Nebraska's true strength per run,
+    // so a good team tends to win several and a bad one to lose several, as in real seasons.
+    sim: (d, picks, runs = 6000) => {
+      let seed = 20261221;
+      const rnd = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+      const gauss = () => { const u = Math.max(rnd(), 1e-12), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+      const n = d.future.length;
+      const paths = Array.from({ length: n }, () => new Float64Array(runs));
+      const finals = new Float64Array(runs);
+      for (let r = 0; r < runs; r++) {
+        const z = gauss() * d.ratingSE;
+        let w = d.banked;
+        for (let j = 0; j < n; j++) {
+          const g = d.future[j];
+          const won = picks[j] ? picks[j] === 'W' : rnd() < WB.phi((g.margin + z) / d.sigma);
+          w += won ? g.wabWin : g.wabLoss;
+          paths[j][r] = w;
+        }
+        finals[r] = w;
+      }
+      const q = (arr, p) => { const s = Float64Array.from(arr).sort(); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+      const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+      const bands = paths.map((a) => ({ p10: q(a, 0.1), p25: q(a, 0.25), p50: mean(a), p75: q(a, 0.75), p90: q(a, 0.9) }));
+      // Turn each run's final WAB into tournament odds with the simulator's table.
+      const tab = d.map.table, step = d.map.step, lo = tab[0].wab;
+      const acc = { seeds: {}, seed1_4: 0, home: 0, s16: 0, f4: 0, bid: 0 };
+      for (let r = 0; r < runs; r++) {
+        const k = Math.max(0, Math.min(tab.length - 1, Math.round((finals[r] - lo) / step)));
+        const row = tab[k];
+        Object.entries(row.seeds).forEach(([l, v]) => { acc.seeds[l] = (acc.seeds[l] || 0) + v / runs; });
+        ['seed1_4', 'home', 's16', 'f4', 'bid'].forEach((key) => { acc[key] += row[key] / runs; });
+      }
+      acc.seeds.out = Math.max(0, 1 - acc.bid);
+      return { bands, final: { p10: q(finals, 0.1), p50: mean(finals), p90: q(finals, 0.9) }, proj: acc };
+    },
+    cache: { key: null, val: null },
+    run: () => {
+      const d = WB.d(); if (!d) return null;
+      const picks = WB.picks(); const key = picks.map((x) => x || '.').join('');
+      if (WB.cache.key !== key) { WB.cache = { key, val: WB.sim(d, picks) }; }
+      if (!WB.base) WB.base = WB.sim(d, d.future.map(() => null));
+      return WB.cache.val;
+    },
+  };
+</script>
+
+<script>
+  dash.draw('wbLede', (el) => {
+    const d = WB.d(); if (!d) return;
+    el.textContent = `Nebraska has banked ${WB.sg(d.banked, 2)} wins above bubble (#${d.wabRank}). Here is where that's headed, and the seed line each total usually brings.`;
+  });
+
+  dash.draw('wbChart', {
+    mount(el) {
+      const svg = d3.select(el).append('svg').attr('role', 'img');
+      const tip = d3.select(el).append('div').attr('class', 'a-tip').style('display', 'none');
+      return { svg, tip, first: true };
+    },
+    update(el, s) {
+      const d = WB.d(); const res = WB.run(); if (!d || !res) return;
+      const picks = WB.picks();
+      const P = d.played.length, F = d.future.length, N = P + F;
+      let cum = 0; const actual = [{ i: 0, v: 0 }].concat(d.played.map((g, k) => { cum += g.wab; return { i: k + 1, v: cum }; }));
+      const start = actual[actual.length - 1];
+      const band = [{ i: P, p10: start.v, p25: start.v, p50: start.v, p75: start.v, p90: start.v }].concat(res.bands.map((b, j) => ({ i: P + j + 1, ...b })));
+      const lines = Object.entries(d.map.lines).map(([l, v]) => ({ l: +l, v })).filter((x) => x.l <= 8);
+      const W = Math.max(320, el.clientWidth), small = W < 600, H = small ? 360 : 460;
+      const m = { t: 18, r: small ? 58 : 76, b: 34, l: 40 };
+      const x = d3.scaleLinear().domain([0, N]).range([m.l, W - m.r]);
+      const yMax = Math.max(d3.max(band, (b) => b.p90), d3.max(lines, (l) => l.v)) + 0.8;
+      const yMin = Math.min(-0.5, d3.min(band, (b) => b.p10) - 0.5);
+      const y = d3.scaleLinear().domain([yMin, yMax]).range([H - m.b, m.t]).nice();
+      const svg = s.svg.attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+        .attr('aria-label', `Nebraska's wins above bubble: ${WB.sg(start.v, 2)} so far, projected ${WB.sg(res.final.p50, 1)} by the end of the regular season (80% range ${WB.sg(res.final.p10, 1)} to ${WB.sg(res.final.p90, 1)}).`);
+      const t = svg.transition().duration(s.first || WB.reduce() ? 0 : 550).ease(d3.easeCubicInOut);
+      if (s.first) {
+        svg.append('g').attr('class', 'wb-grid-y');
+        svg.append('g').attr('class', 'wb-seedlines');
+        svg.append('rect').attr('class', 'wb-future-bg');
+        svg.append('path').attr('class', 'wb-band80');
+        svg.append('path').attr('class', 'wb-band50');
+        svg.append('path').attr('class', 'wb-med');
+        svg.append('path').attr('class', 'wb-act');
+        svg.append('g').attr('class', 'wb-dots');
+        svg.append('g').attr('class', 'wb-picks');
+        svg.append('g').attr('class', 'wb-x');
+        svg.append('line').attr('class', 'wb-today');
+        svg.append('text').attr('class', 'wb-today-lab');
+        svg.append('g').attr('class', 'wb-end');
+        svg.append('rect').attr('class', 'wb-hit').attr('fill', 'transparent');
+      }
+      svg.select('.wb-grid-y').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(6).tickSize(-(W - m.l - m.r)).tickFormat((v) => (v > 0 ? '+' : '') + v))
+        .call((a) => a.select('.domain').remove()).call((a) => a.selectAll('line').attr('stroke', '#eef0f3')).call((a) => a.selectAll('text').style('font-size', '11.5px').style('fill', '#6a717c'));
+      svg.select('.wb-future-bg').attr('x', x(P)).attr('y', m.t).attr('width', x(N) - x(P)).attr('height', H - m.b - m.t).attr('fill', 'url(#none)').attr('fill', 'rgba(79,109,143,.04)');
+      // Seed lines: where each line usually lands in the simulations.
+      const sl = svg.select('.wb-seedlines').selectAll('g').data(lines, (q) => q.l).join((en) => { const g = en.append('g'); g.append('line'); g.append('text'); return g; });
+      sl.select('line').attr('x1', m.l).attr('x2', W - m.r).transition(t).attr('y1', (q) => y(q.v)).attr('y2', (q) => y(q.v));
+      sl.select('line').attr('stroke', (q) => (q.l <= 4 ? '#d00000' : '#9aa3ad')).attr('stroke-opacity', (q) => (q.l <= 4 ? 0.55 : 0.4)).attr('stroke-dasharray', '4 4');
+      sl.select('text').attr('x', W - m.r + 6).transition(t).attr('y', (q) => y(q.v) + 4);
+      sl.select('text').text((q) => `${q.l} seed`).attr('class', (q) => 'wb-seedlab' + (q.l <= 4 ? ' top' : ''));
+      const area = (lo, hi) => d3.area().x((b) => x(b.i)).y0((b) => y(b[lo])).y1((b) => y(b[hi])).curve(d3.curveMonotoneX);
+      svg.select('.wb-band80').transition(t).attr('d', area('p10', 'p90')(band));
+      svg.select('.wb-band50').transition(t).attr('d', area('p25', 'p75')(band));
+      svg.select('.wb-med').transition(t).attr('d', d3.line().x((b) => x(b.i)).y((b) => y(b.p50)).curve(d3.curveMonotoneX)(band));
+      const act = svg.select('.wb-act').attr('d', d3.line().x((q) => x(q.i)).y((q) => y(q.v))(actual));
+      if (s.first && !WB.reduce()) {
+        const len = act.node().getTotalLength();
+        act.attr('stroke-dasharray', `${len} ${len}`).attr('stroke-dashoffset', len).transition().duration(1100).ease(d3.easeCubicOut).attr('stroke-dashoffset', 0)
+          .on('end', function () { d3.select(this).attr('stroke-dasharray', null); });
+        svg.selectAll('.wb-band80, .wb-band50, .wb-med').style('opacity', 0).transition().delay(900).duration(600).style('opacity', null);
+      }
+      svg.select('.wb-dots').selectAll('circle').data(actual.slice(1)).join('circle').attr('cx', (q) => x(q.i)).attr('cy', (q) => y(q.v)).attr('r', 3.5)
+        .attr('fill', (q) => (d.played[q.i - 1].won ? '#d00000' : '#4f6d8f')).attr('stroke', '#fff').attr('stroke-width', 1.5);
+      const pk = picks.map((p, j) => ({ p, j })).filter((q) => q.p);
+      svg.select('.wb-picks').selectAll('circle').data(pk, (q) => q.j).join(
+        (en) => en.append('circle').attr('r', 0),
+        (up) => up,
+        (ex) => ex.transition().duration(250).attr('r', 0).remove())
+        .attr('cx', (q) => x(P + q.j + 1)).attr('cy', H - m.b + 1).attr('fill', (q) => (q.p === 'W' ? '#d00000' : '#4f6d8f'))
+        .transition().duration(300).ease(d3.easeBackOut).attr('r', 4.5);
+      const ticks = [];
+      const all = d.played.map((g) => g.date).concat(d.future.map((g) => g.date));
+      let lastMonth = '';
+      all.forEach((dt, k) => { const mo = new Date(dt).toLocaleDateString('en-US', { month: 'short', timeZone: 'America/Chicago' }); if (mo !== lastMonth) { ticks.push({ i: k + 1, mo }); lastMonth = mo; } });
+      svg.select('.wb-x').selectAll('text').data(ticks).join('text').attr('x', (q) => x(q.i)).attr('y', H - 10).attr('text-anchor', 'middle').style('font-size', '11.5px').style('fill', '#6a717c').text((q) => q.mo);
+      svg.select('.wb-today').attr('x1', x(P)).attr('x2', x(P)).attr('y1', m.t).attr('y2', H - m.b).attr('stroke', '#4f6d8f').attr('stroke-dasharray', '3 3');
+      svg.select('.wb-today-lab').attr('x', x(P) + 6).attr('y', m.t + 12).text('Today').style('font-size', '11.5px').style('font-weight', 700).style('fill', '#4f6d8f');
+      const end = band[band.length - 1];
+      const eg = svg.select('.wb-end').selectAll('g').data([end]).join((en) => { const g = en.append('g'); g.append('circle'); g.append('text'); return g; });
+      eg.select('circle').attr('r', 5).attr('fill', '#000').transition(t).attr('cx', x(end.i)).attr('cy', y(end.p50));
+      eg.select('text').attr('text-anchor', 'end').style('font-size', '13px').style('font-weight', 800).text(WB.sg(end.p50, 1)).transition(t).attr('x', x(end.i) - 8).attr('y', y(end.p50) - 9);
+      // Hover: one game at a time.
+      const hit = svg.select('.wb-hit').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.b - m.t);
+      hit.on('pointermove', (ev) => {
+        const [px, py] = d3.pointer(ev, el); const k = Math.max(1, Math.min(N, Math.round(x.invert(d3.pointer(ev)[0]))));
+        s.tip.style('display', null).selectAll('*').remove();
+        if (k <= P) {
+          const g = d.played[k - 1];
+          s.tip.append('div').append('b').text(`${g.won ? 'W' : 'L'} ${g.us}–${g.them} ${g.site === 'Away' ? 'at' : 'vs'} ${g.opp}`);
+          s.tip.append('div').text(`${WB.day(g.date)}: ${WB.sg(g.wab, 2)}, total ${WB.sg(actual[k].v, 2)}`);
+        } else {
+          const j = k - P - 1, g = d.future[j], b = res.bands[j];
+          s.tip.append('div').append('b').text(`${g.site === 'Away' ? 'at' : 'vs'} ${g.opp}, ${WB.day(g.date)}`);
+          s.tip.append('div').text(picks[j] ? `Picked: ${picks[j] === 'W' ? 'win' : 'loss'}` : `${WB.pct(g.winProb)} to win`);
+          s.tip.append('div').attr('class', 'm').text(`Projected total ${WB.sg(b.p50, 1)} (${WB.sg(b.p10, 1)} to ${WB.sg(b.p90, 1)})`);
+        }
+        const tw = s.tip.node().offsetWidth; let lx = px + 14; if (lx + tw > el.clientWidth) lx = Math.max(0, px - tw - 14);
+        s.tip.style('left', lx + 'px').style('top', Math.max(0, py - 70) + 'px');
+      }).on('pointerleave', () => s.tip.style('display', 'none'));
+      s.first = false;
+    },
+  });
+
+  // The headline numbers under the chart, against the no-picks baseline.
+  dash.draw('wbTiles', (el) => {
+    const d = WB.d(); const res = WB.run(); if (!d || !res) return;
+    const p = res.proj, b = WB.base.proj;
+    const seedLines = Object.entries(p.seeds).filter(([k]) => k !== 'out');
+    const best = seedLines.reduce((a, c) => (c[1] > a[1] ? c : a), seedLines[0] || ['—', 0]);
+    const tiles = [
+      [WB.sg(res.final.p50, 1), `Final WAB (80%: ${WB.sg(res.final.p10, 1)} to ${WB.sg(res.final.p90, 1)})`, null],
+      [best[0], 'Most likely seed', null],
+      [WB.pct(p.seed1_4), 'Top-4 seed', p.seed1_4 - b.seed1_4],
+      [WB.pct(p.home), `Playing in ${d.homeSite}`, p.home - b.home],
+      [WB.pct(p.s16), 'Sweet 16', p.s16 - b.s16],
+      [WB.pct(p.f4), 'Final Four', p.f4 - b.f4],
+    ];
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      tiles.forEach(() => { const c = WB.el('div', 'wb-tile'); c.append(WB.el('b'), WB.el('span'), WB.el('em')); el.appendChild(c); });
+    }
+    [...el.children].forEach((c, i) => {
+      const [v, l, delta] = tiles[i];
+      const bEl = c.querySelector('b');
+      if (bEl.textContent !== v) { bEl.textContent = v; if (!WB.reduce()) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
+      c.querySelector('span').textContent = l;
+      const em = c.querySelector('em');
+      if (delta == null || Math.abs(delta) < 0.005) { em.textContent = ''; em.className = ''; }
+      else { em.textContent = `${delta > 0 ? '+' : '−'}${Math.round(Math.abs(delta) * 100)} pts vs. no picks`; em.className = delta > 0 ? 'up' : 'down'; }
+    });
+  });
+</script>
+
+<script>
+  // The picker: one row per remaining game.
+  dash.draw('wbGames', (el) => {
+    const d = WB.d(); if (!d) return;
+    const picks = WB.picks();
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      d.future.forEach((g, i) => {
+        const row = WB.el('div', 'wb-game'); row.setAttribute('role', 'listitem');
+        const who = WB.el('div', 'wb-who');
+        const logo = WB.el('span', 'rd-logo'); logo.style.width = logo.style.height = '28px';
+        const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.width = img.height = 28; img.src = `https://a.espncdn.com/i/teamlogos/ncaa/500/${g.oppId}.png`;
+        img.onerror = () => { logo.classList.add('fallback'); logo.style.background = g.color || '#8a919c'; logo.textContent = g.opp.slice(0, 3).toUpperCase(); img.remove(); };
+        logo.appendChild(img);
+        const txt = WB.el('span', 'wb-who-txt');
+        txt.append(WB.el('b', null, `${g.site === 'Away' ? 'at ' : g.site === 'Neutral' ? 'vs ' : ''}${g.opp}`), WB.el('span', null, `${WB.day(g.date)}, ${WB.pct(g.winProb)} to win`));
+        who.append(logo, txt);
+        const seg = WB.el('div', 'wb-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `Result against ${g.opp}`);
+        [['W', 'W', `Win, ${WB.sg(g.wabWin, 2)} WAB`], ['', '?', 'Simulate'], ['L', 'L', `Loss, ${WB.sg(g.wabLoss, 2)} WAB`]].forEach(([v, lab, aria]) => {
+          const b = WB.el('button', 'wb-opt' + (v === 'W' ? ' w' : v === 'L' ? ' l' : ''), lab); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', aria);
+          b.addEventListener('click', () => WB.setPick(i, v || null));
+          seg.appendChild(b);
+        });
+        const val = WB.el('span', 'wb-val');
+        row.append(who, seg, val);
+        el.appendChild(row);
+      });
+    }
+    [...el.children].forEach((row, i) => {
+      const p = picks[i], g = d.future[i];
+      row.classList.toggle('picked', !!p);
+      row.querySelectorAll('.wb-opt').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.v || null) === (p || null))));
+      row.querySelector('.wb-val').textContent = p === 'W' ? WB.sg(g.wabWin, 2) : p === 'L' ? WB.sg(g.wabLoss, 2) : `${WB.sg(g.wabWin, 2)} / ${WB.sg(g.wabLoss, 2)}`;
+    });
+  });
+  document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
+    const d = WB.d(); if (!d) return; const k = b.dataset.quick;
+    const str = k === 'clear' ? '' : d.future.map((g) => (k === 'win' ? 'W' : g.winProb >= 0.5 ? 'W' : 'L')).join('');
+    dash.setParams({ picks: str });
+  }));
+
+  dash.draw('wbProjSub', (el) => {
+    const n = WB.picks().filter(Boolean).length, d = WB.d(); if (!d) return;
+    el.textContent = n ? `${n} of ${d.future.length} games picked; the rest are simulated.` : 'No games picked yet: this is the baseline from the full simulations.';
+  });
+  dash.draw('wbProj', (el) => {
+    const d = WB.d(); const res = WB.run(); if (!d || !res) return;
+    const p = res.proj.seeds, b = WB.base.proj.seeds;
+    const lines = d3.range(1, 13).map(String).concat(['out']);
+    const max = Math.max(0.05, ...lines.map((l) => Math.max(p[l] || 0, b[l] || 0)));
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      lines.forEach((l) => {
+        const row = WB.el('div', 'wb-seed'); row.dataset.l = l;
+        const bar = WB.el('span', 'wb-seed-bar'); bar.append(WB.el('i', 'base'), WB.el('i', 'now'));
+        row.append(WB.el('b', null, l === 'out' ? 'Out' : l), bar, WB.el('span', 'wb-seed-p'));
+        el.appendChild(row);
+      });
+      el.appendChild(WB.el('p', 'wb-note', 'Bars show the chance of each seed line with your picks; the outline is the baseline with no picks. Odds come from how the simulations\u2019 final WAB maps to seeds.'));
+    }
+    el.querySelectorAll('.wb-seed').forEach((row) => {
+      const l = row.dataset.l, v = p[l] || 0, v0 = b[l] || 0;
+      row.querySelector('.now').style.width = `${(v / max) * 100}%`;
+      row.querySelector('.base').style.width = `${(v0 / max) * 100}%`;
+      row.querySelector('.wb-seed-p').textContent = v >= 0.005 ? WB.pct(v) : '—';
+      row.setAttribute('aria-label', `${l === 'out' ? 'Miss the tournament' : l + ' seed'}: ${row.querySelector('.wb-seed-p').textContent}`);
+    });
+  });
+</script>
+</main>
+<nav class="dock" aria-label="Sections and charts">
+  <div class="dock-chapters" hidden>
+    <button type="button" class="dock-step" data-step="-1" aria-label="Previous chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6"/></svg></button>
+    <button type="button" class="dock-now" aria-label="Charts on this page"><span class="dock-now-name">—</span><span class="dock-dots" aria-hidden="true"></span></button>
+    <button type="button" class="dock-step" data-step="1" aria-label="Next chart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></button>
+  </div>
+  <div class="dock-sections">
+    <a class="dock-link" href="index.html" data-section="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span>Home</span></a>
+    <a class="dock-link" href="team.html" data-section="team"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.6M17 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 20h7M10 17h4v3h-4z"/></svg><span>Team</span></a>
+    <a class="dock-link" href="road.html" data-section="road"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg><span>March</span></a>
+    <a class="dock-link" href="onoff.html" data-section="lineups"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="2.6"/><circle cx="16" cy="8" r="2.6"/><path d="M3.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5M11.5 19c.6-3 2.4-4.5 4.5-4.5s3.9 1.5 4.5 4.5"/></svg><span>Lineups</span></a>
+    <a class="dock-link" href="shots.html" data-section="shots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M5 20a7 7 0 0 1 14 0"/><circle cx="12" cy="17.6" r="1.1"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="16.5" cy="7.5" r="1.2"/><circle cx="12" cy="11" r="1.2"/></svg><span>Shots</span></a>
+    <a class="dock-link" href="quality.html" data-section="quality"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/></svg><span>Quality</span></a>
+    <a class="dock-link" href="winprob.html" data-section="win"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/></svg><span>Win %</span></a>
+    <a class="dock-link" href="about.html" data-section="method"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span>Method</span></a>
+    <span class="dock-ball" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="dock-clock" cx="20" cy="20" r="18.5"/><circle class="dock-clock-fill" cx="20" cy="20" r="18.5"/><g class="dock-ball-body"><circle cx="20" cy="20" r="11" fill="#e2591c"/><path d="M20 9v22M9 20h22M12.4 12.4c4.4 4.4 4.4 10.8 0 15.2M27.6 12.4c-4.4 4.4-4.4 10.8 0 15.2" fill="none" stroke="#3a1606" stroke-width="1.1"/></g></svg></span>
+  </div>
+</nav>
+<footer class="site-footer">
+  <div class="site-footer-inner">
+    <span>Data: ESPN play-by-play and scoreboards</span>
+    <span>An unofficial fan project, not affiliated with the University of Nebraska. <a href="about.html">Method</a></span>
+  </div>
+</footer>
+</body>
+</html>

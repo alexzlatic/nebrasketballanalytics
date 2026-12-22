@@ -395,6 +395,23 @@ def build():
         "top": [{"team": name(t), "id": t, "rank": rank[t], "rating": round(ratings[t], 2), "record": rec.get(t, [0, 0]),
                  "conf": teams[t].get("conf", "")} for t in ranked[:40]],
     }
+    # The WAB page: what's banked, what's left, and how final WAB turns into seeds
+    wm = sims["road"].pop("wabmap")
+    # The simulator scores only the games left; add what's already banked to get season totals.
+    base = wab[TEAM_ID]
+    wm["table"] = [{**r, "wab": round(r["wab"] + base, 2)} for r in wm["table"]]
+    wm["lines"] = {k: round(v + base, 2) for k, v in wm["lines"].items()}
+    wp = {"updated": now.isoformat(timespec="seconds"), "sims": n, "sigma": round(sigma, 2),
+          "ratingSE": round(sigma / math.sqrt(n_played.get(TEAM_ID, 0) + pw), 2),
+          "banked": round(wab[TEAM_ID], 3), "wabRank": wab_rank.get(TEAM_ID),
+          "played": [{"date": r["date"], "opp": r["opp"], "oppId": r["oppId"], "site": r["site"], "us": r["us"], "them": r["them"],
+                      "won": r["won"], "wab": r["wab"]} for r in resume],
+          "future": [{"date": u["date"], "opp": u["opp"], "oppId": u["oppId"], "site": u["site"], "conf": u["conf"], "winProb": u["winProb"],
+                      "margin": u["margin"], "wabWin": u["wabWin"], "wabLoss": u["wabLoss"], "oppRank": u["oppRank"], "color": u["color"]} for u in upcoming],
+          "map": wm, "homeSite": sims["road"]["homeSite"]}
+    with open(os.path.join(os.path.dirname(OUT_FILE), "wab.json"), "w") as f:
+        json.dump(wp, f, separators=(",", ":"))
+
     # Every team, for the rankings page
     field = {x["id"]: x for x in sims["field"]}
     rows = []

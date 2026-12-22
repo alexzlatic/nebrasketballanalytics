@@ -9,7 +9,7 @@
 <meta property="og:description" content="Fan-made Nebraska men's basketball analytics: the season at a glance, wins above bubble, NCAA tournament odds, every shot, and player leaders.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=d9f1032eef">
+<link rel="stylesheet" href="assets/site.css?v=a98b67daa1">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"shots": "data/shots.json", "meta": "data/meta.json", "team": "data/team.json", "home": "data/home.json", "usmap": "data/usmap.json", "bracket": "data/bracket.json"}, "params": {"wab": ""}};</script>
 <script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "road.html", "label": "March", "key": "road"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
@@ -53,7 +53,7 @@
 
 <section class="hm-section" id="wab" data-chapter="Wins above bubble" aria-labelledby="wab-title">
   <div class="hm-head">
-    <div><h2 class="hm-h2" id="wab-title">Wins above bubble, game by game</h2><p class="hm-sub">What each result is worth against a team on the bubble. Tap a game.</p></div>
+    <div><h2 class="hm-h2" id="wab-title"><a class="hm-wab-link" href="wab.html">Wins above bubble, game by game</a></h2><p class="hm-sub">What each result is worth against a team on the bubble. Tap a game, or <a href="wab.html">pick the rest of the season</a>.</p></div>
     <div class="hm-totals" data-draw="hmWabTotals"></div>
   </div>
   <div class="hm-legend" aria-hidden="true"><span><i class="lg-actual"></i>Actual result</span><span><i class="lg-proj"></i>Projected value</span><span><i class="lg-range"></i>Range from a loss to a win</span></div>
@@ -272,7 +272,8 @@
     el.replaceChildren();
     const a = HM.el('span', 'hm-total'); a.append(HM.el('b', null, HM.sg(n.wab, 1)), HM.el('span', null, `banked, #${n.wabRank}`));
     const b = HM.el('span', 'hm-total proj'); b.append(HM.el('b', null, HM.sg(n.wabProjected, 1)), HM.el('span', null, last ? `projected by ${HM.day(last)}` : 'projected'));
-    el.append(a, b);
+    const link = HM.el('a', 'btn btn-primary', 'Project the season'); link.href = 'wab.html';
+    el.append(a, b, link);
   });
   dash.draw('hmWab', {
     mount(el) { return { built: false }; },

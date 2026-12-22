@@ -407,12 +407,13 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     res["road"] = road_summary(ids=ids, teams=teams, me=me, team_id=team_id, geo=geo, played=played, reg_wins=reg_wins[:, me] + wins_now, all_wins=reg_wins,
                                neb_line=neb_line, neb_site=neb_site, neb_region=neb_region, neb_best=neb_best, neb_pos=neb_pos,
                                neb_opps={key(g["away"] if g["home"] == team_id else g["home"]) for g in list(finals) + list(future) if team_id in (g["home"], g["away"])},
-                               top16=top16, site_occ=site_occ, reg_occ=reg_occ, opp=opp, region_one=region_one, di=di)
+                               top16=top16, site_occ=site_occ, reg_occ=reg_occ, opp=opp, region_one=region_one, di=di,
+                               r0=r0, h=h, sigma=sigma)
     return res
 
 
 def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, neb_line, neb_site, neb_region, neb_best, neb_pos,
-                 top16, site_occ, reg_occ, opp, region_one, di, neb_opps=(), window_days=14):
+                 top16, site_occ, reg_occ, opp, region_one, di, neb_opps=(), r0=None, h=3.3, sigma=10.5, window_days=14):
     """What the simulations say about how Nebraska gets to each city, and which results help."""
     import datetime as dt
     S = len(neb_line)
@@ -549,6 +550,41 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
                      "top4": round(float(Y["top4"][m].mean()), 3), "seed": round(float(Y["seed"][m].mean()), 2),
                      "lines": {str(l): round(float((neb_line[m] == l).mean()), 3) for l in range(1, 13) if (neb_line[m] == l).any()}})
 
+    # Final regular-season WAB, scored the way the site shows it (each game at today's bubble odds),
+    # against what each simulated season brought. The WAB page uses this to turn picked results into odds.
+    srt = np.sort(r0[di])[::-1]
+    bub = srt[BUBBLE_RANK - 1]
+    fw = np.zeros(S)
+    for a, b, ha, w, g in played:
+        if me not in (a, b):
+            continue
+        mine_home = a == me
+        o = b if mine_home else a
+        adj = ha if mine_home else -ha
+        bw = float(phi(np.array([(bub - r0[o] + adj) / sigma]))[0])
+        fw += (w if mine_home else ~w).astype(float) - bw
+    step = 0.25
+    keys_out = {"seed1_4": protected, "home": neb_site == home_site, "s16": neb_best >= 3, "f4": neb_best >= 5, "bid": neb_line > 0}
+    bins = np.round(fw / step).astype(int)
+    table = []
+    for k in range(bins.min(), bins.max() + 1):
+        m = bins == k
+        # Borrow from neighbouring bins until there are enough simulations to say something.
+        spread = 0
+        while m.sum() < 150 and spread < 12:
+            spread += 1
+            m = np.abs(bins - k) <= spread
+        n = int(m.sum())
+        table.append({"wab": round(k * step, 2), "n": n,
+                      "seeds": {str(l): round(float((neb_line[m] == l).mean()), 3) for l in range(1, 17) if (neb_line[m] == l).any()},
+                      **{key: round(float(v[m].mean()), 3) for key, v in keys_out.items()}})
+    lines = {}
+    for l in range(1, 11):
+        m = neb_line == l
+        if m.sum() >= 40:
+            lines[str(l)] = round(float(np.mean(fw[m])), 2)
+    wabmap = {"step": step, "table": table, "lines": lines, "bubble": round(float(bub), 2)}
+
     names = ["Opening Round", "First Round", "Second Round", "Sweet 16", "Elite Eight", "Final Four", "Title game"]
     opponents = {}
     for rnd, cnt in sorted(opp.items()):
@@ -560,5 +596,5 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
             "outcomes": {"home": round(float(Y["home"].mean()), 4), "top4": round(float(Y["top4"].mean()), 4), "seed": round(float(Y["seed"].mean()), 2)},
             "cities": cities, "rooting": {"through": end.isoformat(), **rooting}, "season": season, "nebGames": neb_games,
             "watch": watch, "winsSeed": rows, "opponents": opponents, "regionOne": ones,
-            "position": {str(k): round(v / S, 4) for k, v in sorted(pos.items())}, "teams": info}
+            "position": {str(k): round(v / S, 4) for k, v in sorted(pos.items())}, "teams": info, "wabmap": wabmap}
 
