@@ -231,14 +231,15 @@ def four_factors(team_id, game_ids):
 
 # ---------------------------------------------------------------- simulation
 
-def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
+def simulate(future, ratings, h, sigma, n_played, teams, big_ten, conf_now=None, prior_w=PRIOR_GAMES):
     key = lambda t: t if t in teams else NON_DI
     rng = random.Random(20261220)
     di = [t for t in ratings if t != NON_DI]
     n_total = defaultdict(int, n_played)
     for g in future:
         n_total[key(g["home"])] += 1; n_total[key(g["away"])] += 1
-    se = {t: sigma / math.sqrt(n_played.get(t, 0) + PRIOR_GAMES) for t in ratings}
+    conf_now = conf_now or {}
+    se = {t: sigma / math.sqrt(n_played.get(t, 0) + prior_w) for t in ratings}
     res = {"wins": defaultdict(int), "confWins": defaultdict(int), "rank": [], "seed": defaultdict(int), "bid": 0, "title": 0,
            "b10": defaultdict(lambda: defaultdict(float))}
     neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"])]
@@ -246,7 +247,8 @@ def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
         true = {t: ratings[t] + rng.gauss(0, se[t]) for t in ratings}
         shift = defaultdict(float)
         wins = conf_w = 0
-        b10w = defaultdict(int)
+        # Conference wins so far count toward the title race, not just the games left.
+        b10w = defaultdict(int, {t: conf_now.get(t, [0, 0])[0] for t in big_ten})
         for g in future:
             a, b = key(g["home"]), key(g["away"])
             ha = 0 if g["neutral"] else h
@@ -263,7 +265,7 @@ def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
                     conf_w += won
             if g["conf"] and g["home"] in big_ten and g["away"] in big_ten:
                 b10w[g["home"] if home_won else g["away"]] += 1
-        final = {t: ratings[t] + shift[t] / (n_total[t] + PRIOR_GAMES) for t in di}
+        final = {t: ratings[t] + shift[t] / (n_total[t] + prior_w) for t in di}
         order = sorted(di, key=lambda t: -final[t])
         rank = order.index(TEAM_ID) + 1
         res["wins"][wins] += 1
@@ -277,7 +279,7 @@ def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
         else:
             res["seed"]["out"] += 1
         for t in big_ten:
-            res["b10"][t]["w"] += b10w[t]
+            res["b10"][t]["w"] += b10w[t] - conf_now.get(t, [0, 0])[0]
         top = max(b10w[t] for t in big_ten) if big_ten else 0
         if big_ten and b10w[TEAM_ID] == top:
             res["title"] += 1
@@ -348,7 +350,7 @@ def build():
                        "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"],
                        "wab": round((1 if us > them else 0) - win_prob(bubble - opp_rating(opp) + site_adj(g, home), sigma), 3)})
 
-    sims, neb_future = simulate(future, ratings, h, sigma, n_played, teams, big_ten)
+    sims, neb_future = simulate(future, ratings, h, sigma, n_played, teams, big_ten, conf_now=conf_rec, prior_w=pw)
     upcoming = []
     for g in sorted(neb_future, key=lambda g: g["date"]):
         home = g["home"] == TEAM_ID
