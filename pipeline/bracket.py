@@ -83,7 +83,7 @@ def place_line(group, tids, confs, conf_regions, dist_reg):
     return dict(zip(group, best))
 
 
-def build_bracket(field, autos, order_key, ids, conf_ix, dist_reg, dist_site):
+def build_bracket(field, autos, order_key, ids, conf_ix, dist_reg, dist_site, fixed=None):
     """One bracket from a seed-ordered field (best first): Opening Round pairs, seed lines, regions and
     first-weekend sites for the top four lines, then lines 5-16 by S-curve with conference separation in pods.
     Returns slots (64, in seed-list order), bracket {region: {line: slot}}, site_of {(region, pod line): site},
@@ -117,6 +117,12 @@ def build_bracket(field, autos, order_key, ids, conf_ix, dist_reg, dist_site):
     placed = {}
     for line in range(1, 5):
         group = [slots[k][0] for k in range((line - 1) * 4, line * 4)]
+        if fixed:
+            # The projected bracket: regions and sites already chosen as the most likely joint placement
+            for i in group:
+                rg = fixed["region"][i]; region_of[i] = rg; filled[rg].add(line)
+                site_of[(rg, line)] = fixed["site"][i]
+            continue
         rg_of = place_line(group, [ids[i] for i in group], [conf_ix[i] for i in group], conf_regions, dist_reg)
         for i in group:
             rg = rg_of[i]; region_of[i] = rg; filled[rg].add(line); conf_regions[conf_ix[i]].append(rg)
@@ -157,6 +163,77 @@ def build_bracket(field, autos, order_key, ids, conf_ix, dist_reg, dist_site):
             bracket[rg][line] = sl
 
     return slots, bracket, site_of, region_of, line_of, strong
+
+
+def likely_regions(lines, p_reg, conf_ix):
+    """Regions for the top four seed lines that make the placement most likely given the simulations:
+    maximizes the summed log share of simulations in which each team played in that region. Each line uses each
+    region once, and a conference's teams on these lines go to different regions (up to four)."""
+    from itertools import permutations
+    perms = list(permutations(list(REGIONS)))
+    best = [None, -1e18]
+    def score(i, rg):
+        return math.log(p_reg.get(i, {}).get(rg, 0.0) + 1e-3)
+    def go(k, used_conf, acc, total):
+        if total + (len(lines) - k) * 0 <= best[1] and k < len(lines) and total < best[1] - 1e9:
+            return
+        if k == len(lines):
+            if total > best[1]:
+                best[0], best[1] = dict(acc), total
+            return
+        opts = []
+        for pm in perms:
+            ok = True
+            for i, rg in zip(lines[k], pm):
+                c = conf_ix[i]
+                if c and rg in used_conf.get(c, ()) and len(used_conf.get(c, ())) < 4:
+                    ok = False; break
+            if ok:
+                opts.append((sum(score(i, rg) for i, rg in zip(lines[k], pm)), pm))
+        opts.sort(key=lambda x: -x[0])
+        for sc, pm in opts[:12]:          # the best dozen orderings per line is plenty
+            uc = {c: list(v) for c, v in used_conf.items()}
+            for i, rg in zip(lines[k], pm):
+                if conf_ix[i]:
+                    uc.setdefault(conf_ix[i], []).append(rg)
+                acc[i] = rg
+            go(k + 1, uc, acc, total + sc)
+    go(0, {}, {}, 0.0)
+    return best[0]
+
+
+def likely_sites(teams16, p_site, ids):
+    """First-weekend sites for the top four seed lines (two teams per site, no home arenas) that maximize the summed
+    log share of simulations in which each team played there. Solved exactly as an assignment problem."""
+    slots = [st for st in FIRST_WEEKEND for _ in range(2)]
+    n = len(teams16)
+    C = [[(1e6 if ids[i] in HOME_COURT_BAN.get(st, ()) else -math.log(p_site.get(i, {}).get(st, 0.0) + 1e-3)) for st in slots] for i in teams16]
+    # Hungarian algorithm (square n x n)
+    INF = float("inf"); u = [0.0] * (n + 1); v = [0.0] * (n + 1); p = [0] * (n + 1); way = [0] * (n + 1)
+    for i in range(1, n + 1):
+        p[0] = i; j0 = 0; minv = [INF] * (n + 1); used = [False] * (n + 1)
+        while True:
+            used[j0] = True; i0 = p[j0]; delta = INF; j1 = 0
+            for j in range(1, n + 1):
+                if not used[j]:
+                    cur = C[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j] = cur; way[j] = j0
+                    if minv[j] < delta:
+                        delta = minv[j]; j1 = j
+            for j in range(n + 1):
+                if used[j]:
+                    u[p[j]] += delta; v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]; p[j0] = p[j1]; j0 = j1
+            if j0 == 0:
+                break
+    return {teams16[p[j] - 1]: slots[j - 1] for j in range(1, n + 1)}
 
 
 def tourney_order(p):
@@ -412,7 +489,22 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     aq_set = set(aq.values())
     pool = sorted((i for i in range(T) if elig[i] and i not in aq_set), key=lambda i: (-field_count[ids[i]], mean_score[i]))
     proj_field = sorted(list(aq_set) + pool[:FIELD - len(aq_set)], key=lambda i: mean_score[i])
-    p_slots, p_bracket, p_site, p_region, p_line, p_strong = build_bracket(proj_field, aq_set, lambda i: mean_score[i], ids, conf_ix, dist_reg, dist_site)
+    p_slots = build_bracket(proj_field, aq_set, lambda i: mean_score[i], ids, conf_ix, dist_reg, dist_site)[0]
+    # Top four lines: place each team where it played most often in the simulations (jointly, within the rules)
+    p_reg, p_st = defaultdict(Counter), defaultdict(Counter)
+    for rg in REGIONS:
+        for occ in reg_occ[rg]:
+            for i in occ:
+                p_reg[i][rg] += 1 / S
+    for st in FIRST_WEEKEND:
+        for occ in site_occ[st]:
+            for i in occ:
+                p_st[i][st] += 1 / S
+    top_lines = [[p_slots[k][0] for k in range(l * 4, l * 4 + 4)] for l in range(4)]
+    fixed = {"region": likely_regions(top_lines, p_reg, conf_ix), "site": likely_sites([i for g in top_lines for i in g], p_st, ids)}
+    p_slots, p_bracket, p_site, p_region, p_line, p_strong = build_bracket(proj_field, aq_set, lambda i: mean_score[i], ids, conf_ix, dist_reg, dist_site, fixed=fixed)
+    site_share = {ids[i]: round(p_st[i].get(st, 0.0), 3) for i, st in fixed["site"].items()}
+    region_share = {ids[i]: round(p_reg[i].get(rg, 0.0), 3) for i, rg in fixed["region"].items()}
     p_ones = sorted(REGIONS, key=lambda rg: p_strong.index(rg))
     out_list = [i for i in pool[FIELD - len(aq_set):FIELD - len(aq_set) + 8]]
     at_large_in = [i for i in proj_field if i not in aq_set]
@@ -424,6 +516,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
                 "reach": {r: round(team_reach[i][k] / S, 3) for k, r in enumerate(rounds) if k >= 3},
                 "score": round(float(mean_score[i]), 1)}
     projected = {
+        "siteShare": site_share, "regionShare": region_share,
         "regions": [{"name": rg, "city": REGIONS[rg][0], "strength": p_strong.index(rg) + 1,
                      "pods": [{"site": p_site[(rg, pod_line)], "games": [[{"line": l, "teams": [team_row(i) for i in p_bracket[rg][l]]} for l in (x, y)]
                                                                                    for x, y in FIRST_ROUND if POD_OF_LINE[x] == pod_line]}
