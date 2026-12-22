@@ -28,7 +28,14 @@ from update import API, CACHE, TEAM_ID, get_json
 OUT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "data", "team.json")
 SB_CACHE = os.path.join(CACHE, "scoreboard")
 CAP = 25.0           # margin cap for the rating fit
-PRIOR_GAMES = 2.0    # ridge: shrink each rating toward average as if it had played 2 average games
+PRIOR_GAMES = 1.5    # ridge: always shrink each rating a little, as if it had played 1.5 games at its prior
+HOME = 3.3           # home-court edge in points, fixed at the usual modern college value
+# Preseason prior: last season's final rating, pulled 40% back toward average (rosters turn over),
+# worth PRESEASON_GAMES extra games on opening day and fading to nothing over PRESEASON_DAYS.
+PRESEASON_KEEP = 0.6
+PRESEASON_GAMES = 8.0
+PRESEASON_DAYS = 90
+NEW_TEAM_PRIOR = -5.0  # a team with no rating last season starts a little below average
 SIMS = 1000
 NON_DI = "NONDI"
 BUBBLE_RANK = 46     # the last at-large spot, roughly, in this rating
@@ -77,6 +84,36 @@ def season_dates():
     return out
 
 
+def last_season_prior(dates, teams):
+    """Last season's final ratings (same model, no prior), cached once fitted. Returns {team: prior mean}."""
+    start_year = dates[0].year if dates[0].month >= 8 else dates[0].year - 1
+    path = os.path.join(CACHE, f"prior_{start_year}.json")
+    if os.path.exists(path):
+        with open(path) as f:
+            last = json.load(f)
+    else:
+        d, end, days = dt.date(start_year - 1, 11, 1), dt.date(start_year, 4, 10), []
+        while d <= end:
+            days.append(d); d += dt.timedelta(days=1)
+        old = [g for g in load_games(days) if g["final"]]
+        last, _, _, _ = fit(old, teams, prior=None, prior_w=PRIOR_GAMES)
+        with open(path, "w") as f:
+            json.dump(last, f)
+    out = {t: (PRESEASON_KEEP * last[t] if t in last else NEW_TEAM_PRIOR) for t in teams}
+    out[NON_DI] = last.get(NON_DI, -20.0) * PRESEASON_KEEP
+    mean = sum(v for t, v in out.items() if t != NON_DI) / max(1, len(out) - 1)
+    return {t: v - mean if t != NON_DI else v for t, v in out.items()}
+
+
+def prior_weight(finals):
+    """How many games the preseason prior is worth today."""
+    if not finals:
+        return PRIOR_GAMES + PRESEASON_GAMES
+    first = min(dt.date.fromisoformat(g["date"][:10]) for g in finals)
+    days = (dt.datetime.now(dt.timezone.utc).date() - first).days
+    return PRIOR_GAMES + PRESEASON_GAMES * max(0.0, 1 - days / PRESEASON_DAYS)
+
+
 def load_games(dates):
     today = dt.datetime.now(dt.timezone.utc).date()
     games = {}
@@ -103,25 +140,23 @@ def load_games(dates):
 
 # ---------------------------------------------------------------- rating
 
-def fit(finals, teams):
+def fit(finals, teams, prior=None, prior_w=PRIOR_GAMES, home=HOME):
+    """Ratings from capped margins, each team shrunk toward its prior (0 if none) with weight prior_w games."""
     key = lambda t: t if t in teams else NON_DI
+    prior = prior or {}
     r = defaultdict(float)
-    h = 3.0
+    h = home
     for _ in range(300):
         num, den = defaultdict(float), defaultdict(float)
-        hn = hd = 0.0
         for g in finals:
             a, b = key(g["home"]), key(g["away"])
             m = max(-CAP, min(CAP, g["hs"] - g["as"]))
             ha = 0.0 if g["neutral"] else h
             num[a] += m - ha + r[b]; den[a] += 1
             num[b] += -m + ha + r[a]; den[b] += 1
-            if not g["neutral"]:
-                hn += m - (r[a] - r[b]); hd += 1
-        new = {t: num[t] / (den[t] + PRIOR_GAMES) for t in den}
+        new = {t: (num[t] + prior_w * prior.get(t, 0.0)) / (den[t] + prior_w) for t in den}
         mean = sum(v for t, v in new.items() if t != NON_DI) / max(1, sum(1 for t in new if t != NON_DI))
         new = {t: v - mean for t, v in new.items()}
-        h = hn / hd if hd else 3.0
         delta = max(abs(new[t] - r[t]) for t in new)
         r = defaultdict(float, new)
         if delta < 1e-6:
@@ -256,12 +291,15 @@ def simulate(future, ratings, h, sigma, n_played, teams, big_ten):
 
 def build():
     teams = load_teams()
-    games = load_games(season_dates())
+    dates = season_dates()
+    games = load_games(dates)
     finals = [g for g in games if g["final"] and (g["home"] in teams or g["away"] in teams)]
     now = dt.datetime.now(dt.timezone.utc)
     future = [g for g in games if not g["final"] and g["date"] > now.isoformat()[:16]
               and (g["home"] in teams or g["away"] in teams)]
-    ratings, h, sigma, n_played = fit(finals, teams)
+    prior = last_season_prior(dates, teams)
+    pw = prior_weight(finals)
+    ratings, h, sigma, n_played = fit(finals, teams, prior=prior, prior_w=pw)
     ranked = sorted([t for t in ratings if t != NON_DI], key=lambda t: -ratings[t])
     rank = {t: i + 1 for i, t in enumerate(ranked)}
     rec = defaultdict(lambda: [0, 0])
@@ -351,7 +389,7 @@ def build():
     ranks = sorted(sims["rank"])
     out = {
         "updated": now.isoformat(timespec="seconds"),
-        "model": {"homeCourt": round(h, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
+        "model": {"homeCourt": round(h, 2), "preseasonWeight": round(pw, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
         "nebraska": {"rating": round(ratings[TEAM_ID], 2), "rank": rank[TEAM_ID], "of": len(ranked), "record": rec[TEAM_ID],
                      "confRecord": conf_rec[TEAM_ID], "fourFactors": neb_ff,
                      "wab": round(wab[TEAM_ID], 2), "wabRank": wab_rank.get(TEAM_ID), "sor": round(sor[TEAM_ID], 2), "sorRank": sor_rank.get(TEAM_ID),
