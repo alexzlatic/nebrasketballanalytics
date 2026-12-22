@@ -29,9 +29,10 @@ OUT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 SB_CACHE = os.path.join(CACHE, "scoreboard")
 CAP = 40.0           # margin cap for the rating fit (a backtest on this season liked 40 over 15-25)
 PRIOR_GAMES = 1.5    # ridge: always shrink each rating a little, as if it had played 1.5 games at its prior
-HOME = 3.3           # home-court edge in points, fixed at the usual modern college value
+HOME = 3.0           # home-court edge in points (backtests on 2025-26 and 2026-27 liked 3.0 over 3.3)
 MISMATCH_POINTS = 12.0  # see game_weight: chosen by backtest, with KenPom and Torvik's approach as the guide
-MISMATCH_FLOOR = 0.35
+MISMATCH_FLOOR = 1.0  # 1.0 turns mismatch weighting off: backtests on two seasons were better without it
+SPREAD_SCALE = 1.1   # single-game spread vs the in-sample residuals; win probabilities were too confident without it
 # Preseason prior: last season's final rating, pulled 30% back toward average (rosters turn over),
 # worth PRESEASON_GAMES extra games on opening day and fading to nothing over PRESEASON_DAYS.
 PRESEASON_KEEP = 0.7
@@ -93,7 +94,7 @@ def season_dates():
 def last_season_prior(dates, teams):
     """Last season's final ratings (same model, no prior), cached once fitted. Returns {team: prior mean}."""
     start_year = dates[0].year if dates[0].month >= 8 else dates[0].year - 1
-    path = os.path.join(CACHE, f"prior_{start_year}.json")
+    path = os.path.join(CACHE, f"prior_{start_year}_v2.json")  # v2: model settings of Dec 2026
     if os.path.exists(path):
         with open(path) as f:
             last = json.load(f)
@@ -105,7 +106,14 @@ def last_season_prior(dates, teams):
         last, _, _, _ = fit(old, teams, prior=None, prior_w=PRIOR_GAMES)
         with open(path, "w") as f:
             json.dump(last, f)
-    out = {t: (PRESEASON_KEEP * last[t] if t in last else NEW_TEAM_PRIOR) for t in teams}
+    # Each team keeps PRESEASON_KEEP of last season's rating and regresses the rest toward its conference's
+    # average last season, not the national average (conference strength carries over; backtested on two seasons).
+    by_conf = defaultdict(list)
+    for t in teams:
+        if t in last:
+            by_conf[teams[t].get("conf")].append(last[t])
+    conf_avg = {c: sum(v) / len(v) for c, v in by_conf.items()}
+    out = {t: (PRESEASON_KEEP * last[t] + (1 - PRESEASON_KEEP) * conf_avg[teams[t].get("conf")] if t in last else NEW_TEAM_PRIOR) for t in teams}
     out[NON_DI] = last.get(NON_DI, -20.0) * PRESEASON_KEEP
     mean = sum(v for t, v in out.items() if t != NON_DI) / max(1, len(out) - 1)
     return {t: v - mean if t != NON_DI else v for t, v in out.items()}
@@ -196,7 +204,9 @@ def fit(finals, teams, prior=None, prior_w=PRIOR_GAMES, home=HOME):
         if abs(exp) < 15:
             resid.append((g["hs"] - g["as"]) - exp)
     sigma = math.sqrt(sum(x * x for x in resid) / max(1, len(resid))) if resid else 11.0
-    return dict(r), h, sigma, dict(eff)
+    # In-sample residuals understate how far real results land from a prediction (the ratings themselves are
+    # uncertain); scaled up, win probabilities matched results in backtests on two seasons.
+    return dict(r), h, sigma * SPREAD_SCALE, dict(eff)
 
 
 def win_prob(diff, sigma):
@@ -328,7 +338,8 @@ def build():
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo.json")) as f:
         geo = {t: tuple(v) for t, v in json.load(f)["teams"].items()}
     yale = next((t for t, v in teams.items() if v["name"] == "Yale"), None)
-    sims = bracket.run(teams=teams, ids=list(teams) + [NON_DI], nondi=NON_DI, ratings=ratings, n_played=n_played, h=h, sigma=sigma,
+    sims = bracket.run(teams=teams, ids=list(teams) + [NON_DI], nondi=NON_DI, ratings=ratings, n_played=n_played, h=h, sigma=sigma / SPREAD_SCALE,  # game noise only: the sims draw each team's true strength too
+                        
                        cap=CAP, finals=finals, future=future, conf_of=conf_of, conf_now=conf_rec, prior_w_at=prior_w_at,
                        team_id=TEAM_ID, big_ten=big_ten, geo=geo, ivy=conf_of.get(yale), wins_now=rec[TEAM_ID][0])
     neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"]) and not g.get("tourn")]
@@ -401,8 +412,8 @@ def build():
     base = wab[TEAM_ID]
     wm["table"] = [{**r, "wab": round(r["wab"] + base, 2)} for r in wm["table"]]
     wm["lines"] = {k: round(v + base, 2) for k, v in wm["lines"].items()}
-    wp = {"updated": now.isoformat(timespec="seconds"), "sims": n, "sigma": round(sigma, 2),
-          "ratingSE": round(sigma / math.sqrt(n_played.get(TEAM_ID, 0) + pw), 2),
+    wp = {"updated": now.isoformat(timespec="seconds"), "sims": n, "sigma": round(sigma / SPREAD_SCALE, 2),
+          "ratingSE": round(sigma / SPREAD_SCALE / math.sqrt(n_played.get(TEAM_ID, 0) + pw), 2),
           "banked": round(wab[TEAM_ID], 3), "wabRank": wab_rank.get(TEAM_ID),
           "played": [{"date": r["date"], "opp": r["opp"], "oppId": r["oppId"], "site": r["site"], "us": r["us"], "them": r["them"],
                       "won": r["won"], "wab": r["wab"]} for r in resume],
