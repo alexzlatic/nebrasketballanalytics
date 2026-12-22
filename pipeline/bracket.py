@@ -172,11 +172,10 @@ def likely_regions(lines, p_reg, conf_ix):
     from itertools import permutations
     perms = list(permutations(list(REGIONS)))
     best = [None, -1e18]
+    width = 12
     def score(i, rg):
         return math.log(p_reg.get(i, {}).get(rg, 0.0) + 1e-3)
     def go(k, used_conf, acc, total):
-        if total + (len(lines) - k) * 0 <= best[1] and k < len(lines) and total < best[1] - 1e9:
-            return
         if k == len(lines):
             if total > best[1]:
                 best[0], best[1] = dict(acc), total
@@ -191,14 +190,18 @@ def likely_regions(lines, p_reg, conf_ix):
             if ok:
                 opts.append((sum(score(i, rg) for i, rg in zip(lines[k], pm)), pm))
         opts.sort(key=lambda x: -x[0])
-        for sc, pm in opts[:12]:          # the best dozen orderings per line is plenty
+        for sc, pm in opts[:width]:
             uc = {c: list(v) for c, v in used_conf.items()}
             for i, rg in zip(lines[k], pm):
                 if conf_ix[i]:
                     uc.setdefault(conf_ix[i], []).append(rg)
                 acc[i] = rg
             go(k + 1, uc, acc, total + sc)
-    go(0, {}, {}, 0.0)
+    # Try the best dozen orderings per line first (fast), then all of them; None if the rules can't be met.
+    for width in (12, 24):
+        go(0, {}, {}, 0.0)
+        if best[0] is not None:
+            break
     return best[0]
 
 
@@ -501,8 +504,12 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
             for i in occ:
                 p_st[i][st] += 1 / S
     top_lines = [[p_slots[k][0] for k in range(l * 4, l * 4 + 4)] for l in range(4)]
-    fixed = {"region": likely_regions(top_lines, p_reg, conf_ix), "site": likely_sites([i for g in top_lines for i in g], p_st, ids)}
+    regions_pick = likely_regions(top_lines, p_reg, conf_ix)
+    fixed = {"region": regions_pick, "site": likely_sites([i for g in top_lines for i in g], p_st, ids)} if regions_pick else None
+    # If no placement meets the rules, fall back to the committee procedure used in each simulation.
     p_slots, p_bracket, p_site, p_region, p_line, p_strong = build_bracket(proj_field, aq_set, lambda i: mean_score[i], ids, conf_ix, dist_reg, dist_site, fixed=fixed)
+    if fixed is None:
+        fixed = {"region": {i: p_region[i] for g in top_lines for i in g}, "site": {i: p_site[(p_region[i], p_line[i])] for g in top_lines for i in g}}
     site_share = {ids[i]: round(p_st[i].get(st, 0.0), 3) for i, st in fixed["site"].items()}
     region_share = {ids[i]: round(p_reg[i].get(rg, 0.0), 3) for i, rg in fixed["region"].items()}
     p_ones = sorted(REGIONS, key=lambda rg: p_strong.index(rg))
