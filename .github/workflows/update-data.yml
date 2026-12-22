@@ -30,6 +30,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install numpy (for the season and bracket simulator)
+        run: pip install numpy==2.*
+
       # Keep downloaded games between runs so only new games are fetched.
       - uses: actions/cache@v4
         with:

@@ -1,0 +1,373 @@
+"""Season and bracket simulator.
+
+Each simulation:
+1. Draws every team's true strength around its current rating (more uncertain with fewer games).
+2. Plays every remaining regular-season game in date order. After each game both teams'
+   ratings move the way a rating system reacts to a result, so an upset loss lowers a team's
+   numbers for the rest of that simulated season.
+3. Plays every conference tournament; the champion takes the automatic bid.
+4. Rebuilds each team's résumé on the final numbers: a predictive rank, wins above bubble
+   (WAB) and strength of record (SOR).
+5. Selects the 76-team field (32 automatic bids, 44 at-large), builds the seed list and
+   places it with the committee's bracketing principles: the top four seed lines go to the
+   closest regional and first-weekend sites in seed-list order, the first four teams from a
+   conference on the top four lines go to different regions, and same-conference teams are
+   kept out of the same first-weekend pod.
+6. Plays the tournament.
+
+Nebraska's results across all simulations become its seed, site and advancement odds.
+This is a fan model. It approximates the committee with fixed weights; it can't know about
+injuries, eye tests or how the committee will treat a given résumé.
+"""
+import math
+from collections import Counter, defaultdict
+
+import numpy as np
+
+SIMS = 2000
+FIELD, AUTOS = 76, 32
+BUBBLE_RANK = 50          # roughly the last at-large team in a 76-team field
+TOP25 = 25
+# Selection and seeding score: a blend of ranks, lower is better. The committee leans on
+# both predictive metrics (NET, KenPom, Torvik, BPI) and résumé metrics (WAB, SOR, quadrants).
+W_PRED, W_WAB, W_SOR = 0.4, 0.3, 0.3
+
+# Programs still moving up to Division I, so not yet eligible for the NCAA tournament.
+INELIGIBLE = {"2330", "2698", "2385", "2441"}  # Le Moyne, West Georgia, Mercyhurst, New Haven
+
+FIRST_WEEKEND = {
+    "Fort Worth": (32.75, -97.33), "Omaha": (41.26, -95.94), "Pittsburgh": (40.44, -79.99), "Spokane": (47.66, -117.43),
+    "Charlotte": (35.23, -80.84), "Louisville": (38.25, -85.76), "Minneapolis": (44.98, -93.27), "Sacramento": (38.58, -121.49),
+}
+REGIONS = {"East": ("New York", (40.75, -73.99)), "Midwest": ("Kansas City", (39.10, -94.58)),
+           "South": ("San Antonio", (29.42, -98.49)), "West": ("Los Angeles", (34.05, -118.24))}
+HOME_COURT_BAN = {"Omaha": {"156"}, "Louisville": {"97"}}  # Creighton and Louisville play home games in these arenas
+# Seed pairs in a region, in bracket order; each pod is two of these games.
+FIRST_ROUND = [(1, 16), (8, 9), (5, 12), (4, 13), (6, 11), (3, 14), (7, 10), (2, 15)]
+POD_OF_LINE = {1: 1, 16: 1, 8: 1, 9: 1, 4: 4, 13: 4, 5: 4, 12: 4, 3: 3, 14: 3, 6: 3, 11: 3, 2: 2, 15: 2, 7: 2, 10: 2}
+
+
+def phi(x):
+    """Standard normal CDF (Abramowitz and Stegun 7.1.26, error under 2e-7)."""
+    z = np.abs(x) / math.sqrt(2)
+    t = 1 / (1 + 0.3275911 * z)
+    y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * np.exp(-z * z)
+    return 0.5 * (1 + np.sign(x) * y)
+
+
+def miles(a, b):
+    (la1, lo1), (la2, lo2) = a, b
+    p1, p2 = math.radians(la1), math.radians(la2)
+    d = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lo2 - lo1) / 2) ** 2
+    return 3959 * 2 * math.asin(math.sqrt(d))
+
+
+def place_line(group, tids, confs, conf_regions, dist_reg):
+    """Regions for one of the top four seed lines: the first four teams from a conference go to
+    different regions; within that, each team in seed-list order gets the closest region it can."""
+    from itertools import permutations
+    regs = list(REGIONS)
+    def ok(perm):
+        seen = defaultdict(list)
+        for c, rg in zip(confs, perm):
+            if not c:
+                continue
+            prior = conf_regions[c] + seen[c]
+            if len(prior) < 4 and rg in prior:
+                return False
+            seen[c].append(rg)
+        return True
+    perms = [p for p in permutations(regs) if ok(p)] or list(permutations(regs))
+    best = min(perms, key=lambda p: tuple(dist_reg[rg][t] for t, rg in zip(tids, p)))
+    return dict(zip(group, best))
+
+
+def tourney_order(p):
+    """Seed order of a standard single-elimination bracket with p (a power of two) slots."""
+    order = [1]
+    while len(order) < p:
+        n = len(order) * 2
+        order = [x for s in order for x in (s, n + 1 - s)]
+    return order
+
+
+def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, conf_of, conf_now,
+        prior_w_at, team_id, big_ten, geo, ivy=None, sims=SIMS, seed=20261221):
+    rng = np.random.default_rng(seed)
+    T = len(ids)
+    ix = {t: i for i, t in enumerate(ids)}
+    key = lambda t: ix.get(t, ix[nondi])
+    di = np.array([t != nondi for t in ids])
+    elig = np.array([t != nondi and t not in INELIGIBLE for t in ids])
+    S = sims
+
+    r0 = np.array([ratings.get(t, 0.0) for t in ids])
+    n0 = np.array([n_played.get(t, 0) for t in ids], dtype=float)
+    w_now = prior_w_at(None)
+    se = sigma / np.sqrt(n0 + w_now)
+    true = r0[None, :] + rng.standard_normal((S, T)) * se[None, :]
+    R = np.tile(r0, (S, 1))
+    N = np.tile(n0, (S, 1))
+    wins = np.zeros((S, T), dtype=np.int16)
+    losses = np.zeros((S, T), dtype=np.int16)
+    cwin = np.zeros((S, T), dtype=np.int16)
+    played = []  # (a, b, home edge for a, win-for-a array) for the résumé, simulated games only
+
+    # ---- regular season, in date order
+    fut = sorted((g for g in future if not g.get("tourn")), key=lambda g: g["date"])
+    for g in fut:
+        a, b = key(g["home"]), key(g["away"])
+        ha = 0.0 if g["neutral"] else h
+        m = true[:, a] - true[:, b] + ha + rng.standard_normal(S) * sigma
+        win = m > 0
+        mc = np.clip(m, -cap, cap)
+        d = mc - (R[:, a] - R[:, b] + ha)
+        w = prior_w_at(g["date"])
+        R[:, a] += d / (N[:, a] + w + 1)
+        R[:, b] -= d / (N[:, b] + w + 1)
+        N[:, a] += 1; N[:, b] += 1
+        wins[:, a] += win; losses[:, a] += ~win
+        wins[:, b] += ~win; losses[:, b] += win
+        if g["conf"]:
+            cwin[:, a] += win; cwin[:, b] += ~win
+        played.append((a, b, ha, win))
+
+    reg_wins, reg_losses = wins.copy(), losses.copy()
+
+    # ---- conference tournaments
+    confs = defaultdict(list)
+    for t, c in conf_of.items():
+        if t in ix and c and t not in INELIGIBLE:
+            confs[c].append(ix[t])
+    conf_wins_now = np.array([conf_now.get(t, [0, 0])[0] for t in ids])
+    auto = {}
+    ar = np.arange(S)
+    tourney_games = []  # (a array, b array, valid mask, win-for-a array)
+    for c, members in confs.items():
+        members = np.array(members)
+        F = 4 if c == ivy else (len(members) if len(members) <= 16 else 15)
+        standing = (conf_wins_now[members][None, :] + cwin[:, members]) + R[:, members] * 1e-3
+        order = members[np.argsort(-standing, axis=1)][:, :F]          # S x F, seed 1 first
+        P = 1 << (F - 1).bit_length()
+        slots = np.full((S, P), -1)
+        for pos, sd in enumerate(tourney_order(P)):
+            if sd <= F:
+                slots[:, pos] = order[:, sd - 1]
+        runner = np.full(S, -1)
+        while slots.shape[1] > 1:
+            x, y = slots[:, 0::2], slots[:, 1::2]
+            nxt = np.where(x < 0, y, np.where(y < 0, x, -1))
+            both = (x >= 0) & (y >= 0)
+            for k in range(x.shape[1]):
+                mask = both[:, k]
+                if not mask.any():
+                    continue
+                a, b = np.where(mask, x[:, k], 0), np.where(mask, y[:, k], 0)
+                m = true[ar, a] - true[ar, b] + rng.standard_normal(S) * sigma
+                win = m > 0
+                mc = np.clip(m, -cap, cap)
+                d = (mc - (R[ar, a] - R[ar, b])) * mask
+                w = prior_w_at("2027-03-10")
+                R[ar, a] += d / (N[ar, a] + w + 1)
+                R[ar, b] -= d / (N[ar, b] + w + 1)
+                N[ar, a] += mask; N[ar, b] += mask
+                wins[ar, a] += win & mask; losses[ar, a] += ~win & mask
+                wins[ar, b] += ~win & mask; losses[ar, b] += win & mask
+                nxt[:, k] = np.where(mask, np.where(win, a, b), nxt[:, k])
+                if x.shape[1] == 1:
+                    runner = np.where(mask, np.where(win, b, a), runner)
+                tourney_games.append((a, b, mask, win))
+            slots = nxt
+        auto[c] = (slots[:, 0], runner)
+
+    # ---- résumé on final numbers
+    Rd = np.where(di[None, :], R, -np.inf)
+    srt = -np.sort(-Rd, axis=1)
+    bub = srt[:, BUBBLE_RANK - 1]
+    top = srt[:, TOP25 - 1]
+    wab = np.zeros((S, T)); sor = np.zeros((S, T))
+
+    def add(a, b, ha, win, mask=None):
+        mk = 1.0 if mask is None else mask
+        ra = R[ar, a] if np.ndim(a) else R[:, a]
+        rb = R[ar, b] if np.ndim(b) else R[:, b]
+        pa_b, pa_t = phi((bub - rb + ha) / sigma), phi((top - rb + ha) / sigma)
+        pb_b, pb_t = phi((bub - ra - ha) / sigma), phi((top - ra - ha) / sigma)
+        wa = win.astype(float) if hasattr(win, "astype") else float(win)
+        if np.ndim(a):
+            np.add.at(wab, (ar, a), (wa - pa_b) * mk); np.add.at(sor, (ar, a), (wa - pa_t) * mk)
+            np.add.at(wab, (ar, b), ((1 - wa) - pb_b) * mk); np.add.at(sor, (ar, b), ((1 - wa) - pb_t) * mk)
+        else:
+            wab[:, a] += wa - pa_b; sor[:, a] += wa - pa_t
+            wab[:, b] += (1 - wa) - pb_b; sor[:, b] += (1 - wa) - pb_t
+
+    for g in finals:
+        a, b = key(g["home"]), key(g["away"])
+        add(a, b, 0.0 if g["neutral"] else h, g["hs"] > g["as"])
+    for a, b, ha, win in played:
+        add(a, b, ha, win)
+    for a, b, mask, win in tourney_games:
+        add(a, b, 0.0, win, mask.astype(float))
+
+    def rank(M):
+        M = np.where(elig[None, :], M, -np.inf)
+        o = np.argsort(-M, axis=1)
+        rk = np.empty_like(o)
+        rk[ar[:, None], o] = np.arange(T)[None, :] + 1
+        return rk
+    pred_rank = rank(R)
+    score = W_PRED * pred_rank + W_WAB * rank(wab) + W_SOR * rank(sor)
+
+    # ---- per simulation: field, bracket, tournament
+    me = ix[team_id]
+    dist_reg = {rg: {t: miles(geo[t], ll) if t in geo else 1500 for t in ids if t != nondi} for rg, (_, ll) in REGIONS.items()}
+    dist_site = {st: {t: miles(geo[t], ll) if t in geo else 1500 for t in ids if t != nondi} for st, ll in FIRST_WEEKEND.items()}
+    conf_ix = np.array([conf_of.get(t) or "" for t in ids], dtype=object)
+    out = Counter()
+    seeds, sites, regions, reach = Counter(), Counter(), Counter(), Counter()
+    field_count, avg_seed = Counter(), defaultdict(float)
+    rounds = ["Field", "First Round", "Second Round", "Sweet 16", "Elite Eight", "Final Four", "Title game", "Champion"]
+
+    for s in range(S):
+        sc = score[s]
+        autos = set()
+        for c, (champ, runner) in auto.items():
+            t = champ[s]
+            if t < 0:
+                continue
+            autos.add(int(t))
+        pool = [i for i in np.argsort(sc) if elig[i] and i not in autos]
+        at_large = pool[:FIELD - len(autos)]
+        field = sorted(list(autos) + at_large, key=lambda i: sc[i])
+        aq_low = [i for i in field if i in autos][-12:]
+        al_low = [i for i in field if i not in autos][-12:]
+        partner = {}
+        for grp in (aq_low, al_low):
+            grp = sorted(grp, key=lambda i: sc[i])
+            for k in range(0, len(grp) - 1, 2):
+                partner[grp[k]] = grp[k + 1]; partner[grp[k + 1]] = grp[k]
+        slots, seen = [], set()
+        for i in field:
+            if i in seen:
+                continue
+            if i in partner:
+                slots.append((i, partner[i])); seen.update((i, partner[i]))
+            else:
+                slots.append((i,)); seen.add(i)
+        assert len(slots) == 64, len(slots)
+        line_of = {}
+        for k, sl in enumerate(slots):
+            for i in sl:
+                line_of[i] = k // 4 + 1
+                field_count[ids[i]] += 1
+                avg_seed[ids[i]] += k // 4 + 1
+
+        # Top four lines: closest regional site, then closest first-weekend site, in seed-list order.
+        region_of, site_of = {}, {}
+        filled = {rg: set() for rg in REGIONS}
+        conf_regions = defaultdict(list)
+        site_load = Counter()
+        for line in range(1, 5):
+            group = [slots[k][0] for k in range((line - 1) * 4, line * 4)]
+            rg_of = place_line(group, [ids[i] for i in group], [conf_ix[i] for i in group], conf_regions, dist_reg)
+            for i in group:
+                rg = rg_of[i]; region_of[i] = rg; filled[rg].add(line); conf_regions[conf_ix[i]].append(rg)
+            for i in group:
+                t = ids[i]; rg = region_of[i]
+                so = sorted((st for st in FIRST_WEEKEND if site_load[st] < 2 and t not in HOME_COURT_BAN.get(st, ())), key=lambda st: dist_site[st][t])
+                st = so[0]; site_of[(rg, line)] = st; site_load[st] += 1
+        # Region strength: by the seed-list spot of each region's 1 seed.
+        strong = sorted(REGIONS, key=lambda rg: next(k for k in range(4) if region_of[slots[k][0]] == rg))
+        bracket = {rg: {} for rg in REGIONS}
+        for k in range(16):
+            bracket[region_of[slots[k][0]]][k // 4 + 1] = slots[k]
+        for line in range(5, 17):
+            group = slots[(line - 1) * 4: line * 4]
+            order = strong if line % 2 else strong[::-1]
+            assign = dict(zip(order, group))
+            # Keep conference mates out of the same pod where a swap on the line fixes it.
+            def clash(rg, sl):
+                pod = POD_OF_LINE[line]
+                mates = [bracket[rg].get(l) for l in POD_OF_LINE if POD_OF_LINE[l] == pod and l != line]
+                cs = {conf_ix[j] for m in mates if m for j in m}
+                return any(conf_ix[j] in cs and conf_ix[j] for j in sl)
+            for rg in order:
+                if clash(rg, assign[rg]):
+                    for other in order:
+                        if other != rg and not clash(rg, assign[other]) and not clash(other, assign[rg]):
+                            assign[rg], assign[other] = assign[other], assign[rg]
+                            break
+            for rg, sl in assign.items():
+                bracket[rg][line] = sl
+
+        # Nebraska's placement
+        if me in line_of:
+            line = line_of[me]
+            rg = next(r for r in REGIONS if me in bracket[r].get(line, ()))
+            seeds[line] += 1
+            regions[rg] += 1
+            sites[site_of[(rg, POD_OF_LINE[line])]] += 1
+            if any(me in sl and len(sl) == 2 for sl in slots):
+                out["opening"] += 1
+
+        # Tournament
+        def play(a, b):
+            m = true[s, a] - true[s, b] + rng.standard_normal() * sigma
+            return a if m > 0 else b
+        champs = {}
+        best = None
+        for rg in REGIONS:
+            teams_in = []
+            for x, y in FIRST_ROUND:
+                for line in (x, y):
+                    sl = bracket[rg][line]
+                    t = play(sl[0], sl[1]) if len(sl) == 2 else sl[0]
+                    if len(sl) == 2 and me in sl:
+                        best = 0 if t != me else 1
+                    teams_in.append(t)
+            if me in teams_in and best is None:
+                best = 1
+            rnd = 1
+            while len(teams_in) > 1:
+                nxt = [play(teams_in[j], teams_in[j + 1]) for j in range(0, len(teams_in), 2)]
+                rnd += 1
+                if me in nxt:
+                    best = rnd
+                teams_in = nxt
+            champs[rg] = teams_in[0]
+        ones = sorted(REGIONS, key=lambda rg: strong.index(rg))
+        semi = [play(champs[ones[0]], champs[ones[3]]), play(champs[ones[1]], champs[ones[2]])]
+        if me in semi:
+            best = 6
+        if play(*semi) == me:
+            best = 7
+        if best is not None:
+            for k in range(best + 1):
+                reach[rounds[k]] += 1
+
+        out["bid"] += me in line_of
+        c = conf_ix[me]
+        out["auto"] += (c in auto and auto[c][0][s] == me)
+
+    # ---- regular season and conference race outputs (Nebraska and the Big Ten)
+    b10 = [ix[t] for t in big_ten if t in ix]
+    b10_final = conf_wins_now[b10][None, :] + cwin[:, b10]
+    top_w = b10_final.max(axis=1, keepdims=True)
+    title = (b10_final == top_w)
+    res = {
+        "sims": S,
+        "wins": Counter(reg_wins[:, me].tolist()), "confWins": Counter(cwin[:, me].tolist()),
+        "predRank": np.sort(pred_rank[:, me]).tolist(),
+        "title": float(title[:, b10.index(me)].mean()) if me in b10 else 0.0,
+        "b10": {ids[i]: {"w": float(cwin[:, i].mean()), "title": float(title[:, j].mean())} for j, i in enumerate(b10)},
+        "bid": out["bid"] / S, "auto": out["auto"] / S, "opening": out["opening"] / S,
+        "seeds": {str(k): v / S for k, v in sorted(seeds.items())},
+        "sites": {k: v / S for k, v in sites.most_common()},
+        "regions": {k: v / S for k, v in regions.most_common()},
+        "reach": {k: reach[k] / S for k in rounds},
+        "field": sorted(({"id": t, "bid": field_count[t] / S, "seed": avg_seed[t] / field_count[t]} for t in field_count),
+                        key=lambda x: (-x["bid"], x["seed"])),
+        "wab": float(np.mean(wab[:, me])), "sor": float(np.mean(sor[:, me])),
+    }
+    return res
+

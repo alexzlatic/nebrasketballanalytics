@@ -27,18 +27,17 @@ from update import API, CACHE, TEAM_ID, get_json
 
 OUT_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "data", "team.json")
 SB_CACHE = os.path.join(CACHE, "scoreboard")
-CAP = 25.0           # margin cap for the rating fit
+CAP = 40.0           # margin cap for the rating fit (a backtest on this season liked 40 over 15-25)
 PRIOR_GAMES = 1.5    # ridge: always shrink each rating a little, as if it had played 1.5 games at its prior
 HOME = 3.3           # home-court edge in points, fixed at the usual modern college value
-# Preseason prior: last season's final rating, pulled 40% back toward average (rosters turn over),
+# Preseason prior: last season's final rating, pulled 15% back toward average (rosters turn over),
 # worth PRESEASON_GAMES extra games on opening day and fading to nothing over PRESEASON_DAYS.
-PRESEASON_KEEP = 0.6
+PRESEASON_KEEP = 0.85
 PRESEASON_GAMES = 8.0
 PRESEASON_DAYS = 90
 NEW_TEAM_PRIOR = -5.0  # a team with no rating last season starts a little below average
-SIMS = 1000
 NON_DI = "NONDI"
-BUBBLE_RANK = 46     # the last at-large spot, roughly, in this rating
+BUBBLE_RANK = 50     # roughly the last at-large spot in a 76-team field, in this rating
 
 
 def cached(path, url, max_age_h=None):
@@ -129,6 +128,8 @@ def load_games(dates):
                 continue
             st = c["status"]["type"]
             g = {"id": e["id"], "date": e["date"], "neutral": bool(c.get("neutralSite")), "conf": bool(c.get("conferenceCompetition")),
+                 "tourn": (c.get("type") or {}).get("abbreviation") == "TRNMNT",
+                 "hconf": side["home"]["team"].get("conferenceId"), "aconf": side["away"]["team"].get("conferenceId"),
                  "home": side["home"]["team"]["id"], "away": side["away"]["team"]["id"],
                  "final": st.get("completed", False) and st.get("name") == "STATUS_FINAL",
                  "canceled": st.get("name") in ("STATUS_CANCELED", "STATUS_POSTPONED", "STATUS_FORFEIT")}
@@ -231,64 +232,6 @@ def four_factors(team_id, game_ids):
 
 # ---------------------------------------------------------------- simulation
 
-def simulate(future, ratings, h, sigma, n_played, teams, big_ten, conf_now=None, prior_w=PRIOR_GAMES):
-    key = lambda t: t if t in teams else NON_DI
-    rng = random.Random(20261220)
-    di = [t for t in ratings if t != NON_DI]
-    n_total = defaultdict(int, n_played)
-    for g in future:
-        n_total[key(g["home"])] += 1; n_total[key(g["away"])] += 1
-    conf_now = conf_now or {}
-    se = {t: sigma / math.sqrt(n_played.get(t, 0) + prior_w) for t in ratings}
-    res = {"wins": defaultdict(int), "confWins": defaultdict(int), "rank": [], "seed": defaultdict(int), "bid": 0, "title": 0,
-           "b10": defaultdict(lambda: defaultdict(float))}
-    neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"])]
-    for _ in range(SIMS):
-        true = {t: ratings[t] + rng.gauss(0, se[t]) for t in ratings}
-        shift = defaultdict(float)
-        wins = conf_w = 0
-        # Conference wins so far count toward the title race, not just the games left.
-        b10w = defaultdict(int, {t: conf_now.get(t, [0, 0])[0] for t in big_ten})
-        for g in future:
-            a, b = key(g["home"]), key(g["away"])
-            ha = 0 if g["neutral"] else h
-            m = true[a] - true[b] + ha + rng.gauss(0, sigma)
-            # what the rating would learn from this result
-            exp = ratings[a] - ratings[b] + ha
-            mc = max(-CAP, min(CAP, m))
-            shift[a] += (mc - exp); shift[b] -= (mc - exp)
-            home_won = m > 0
-            if TEAM_ID in (g["home"], g["away"]):
-                won = home_won if g["home"] == TEAM_ID else not home_won
-                wins += won
-                if g["conf"]:
-                    conf_w += won
-            if g["conf"] and g["home"] in big_ten and g["away"] in big_ten:
-                b10w[g["home"] if home_won else g["away"]] += 1
-        final = {t: ratings[t] + shift[t] / (n_total[t] + prior_w) for t in di}
-        order = sorted(di, key=lambda t: -final[t])
-        rank = order.index(TEAM_ID) + 1
-        res["wins"][wins] += 1
-        res["confWins"][conf_w] += 1
-        res["rank"].append(rank)
-        # Rough bracket: about 46 at-large-calibre spots (68 minus low-major automatic
-        # bids), seeded four per line down the rating order.
-        if rank <= 46:
-            res["bid"] += 1
-            res["seed"][min(11, (rank - 1) // 4 + 1)] += 1
-        else:
-            res["seed"]["out"] += 1
-        for t in big_ten:
-            res["b10"][t]["w"] += b10w[t] - conf_now.get(t, [0, 0])[0]
-        top = max(b10w[t] for t in big_ten) if big_ten else 0
-        if big_ten and b10w[TEAM_ID] == top:
-            res["title"] += 1
-        for t in big_ten:
-            if b10w[t] == top:
-                res["b10"][t]["title"] += 1
-    return res, neb_future
-
-
 # ---------------------------------------------------------------- main
 
 def build():
@@ -350,7 +293,24 @@ def build():
                        "quad": quadrant(rank.get(opp), site), "expected": round(exp, 1), "conf": g["conf"],
                        "wab": round((1 if us > them else 0) - win_prob(bubble - opp_rating(opp) + site_adj(g, home), sigma), 3)})
 
-    sims, neb_future = simulate(future, ratings, h, sigma, n_played, teams, big_ten, conf_now=conf_rec, prior_w=pw)
+    # Full-season and bracket simulation (see bracket.py)
+    import bracket
+    conf_of = {}
+    for g in sorted(games, key=lambda g: g["date"]):
+        for t, c in ((g["home"], g.get("hconf")), (g["away"], g.get("aconf"))):
+            if t in teams and c:
+                conf_of[t] = c
+    first = min(dt.date.fromisoformat(g["date"][:10]) for g in finals) if finals else now.date()
+    def prior_w_at(date):
+        d = dt.date.fromisoformat(date[:10]) if date else now.date()
+        return PRIOR_GAMES + PRESEASON_GAMES * max(0.0, 1 - (d - first).days / PRESEASON_DAYS)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "geo.json")) as f:
+        geo = {t: tuple(v) for t, v in json.load(f)["teams"].items()}
+    yale = next((t for t, v in teams.items() if v["name"] == "Yale"), None)
+    sims = bracket.run(teams=teams, ids=list(teams) + [NON_DI], nondi=NON_DI, ratings=ratings, n_played=n_played, h=h, sigma=sigma,
+                       cap=CAP, finals=finals, future=future, conf_of=conf_of, conf_now=conf_rec, prior_w_at=prior_w_at,
+                       team_id=TEAM_ID, big_ten=big_ten, geo=geo, ivy=conf_of.get(yale))
+    neb_future = [g for g in future if TEAM_ID in (g["home"], g["away"]) and not g.get("tourn")]
     upcoming = []
     for g in sorted(neb_future, key=lambda g: g["date"]):
         home = g["home"] == TEAM_ID
@@ -375,20 +335,20 @@ def build():
         matchups.append({"opp": u["opp"], "oppId": u["oppId"], "date": u["date"], "site": u["site"],
                          "factors": four_factors(u["oppId"], played_by[u["oppId"]])})
 
-    n = SIMS
+    n = sims["sims"]
     wins_now = rec[TEAM_ID][0]
     b10 = []
     for t in big_ten:
         b10.append({"team": name(t), "id": t, "rating": round(ratings.get(t, 0), 2), "rank": rank.get(t),
                     "confRecord": conf_rec.get(t, [0, 0]),
-                    "projConfWins": round(conf_rec.get(t, [0, 0])[0] + sims["b10"][t]["w"] / n, 1),
-                    "titleProb": round(sims["b10"][t]["title"] / n, 3), "color": teams[t]["color"]})
+                    "projConfWins": round(conf_rec.get(t, [0, 0])[0] + sims["b10"][t]["w"], 1),
+                    "titleProb": round(sims["b10"][t]["title"], 3), "color": teams[t]["color"]})
     b10.sort(key=lambda x: -x["projConfWins"])
     for u in upcoming:
         u["wabWin"] = round(1 - u["bubbleWin"], 3)
         u["wabLoss"] = round(-u["bubbleWin"], 3)
         u["wab"] = round(u["winProb"] - u["bubbleWin"], 3)
-    ranks = sorted(sims["rank"])
+    ranks = sims["predRank"]
     out = {
         "updated": now.isoformat(timespec="seconds"),
         "model": {"homeCourt": round(h, 2), "preseasonWeight": round(pw, 2), "sigma": round(sigma, 2), "games": len(finals), "sims": n, "cap": CAP},
@@ -401,14 +361,35 @@ def build():
             "winsDist": {str(wins_now + k): round(v / n, 4) for k, v in sorted(sims["wins"].items())},
             "confWinsDist": {str(conf_rec[TEAM_ID][0] + k): round(v / n, 4) for k, v in sorted(sims["confWins"].items())},
             "games": len(neb_future), "confGames": sum(1 for g in neb_future if g["conf"]),
-            "bidProb": round(sims["bid"] / n, 3), "titleProb": round(sims["title"] / n, 3),
-            "seedDist": {str(k): round(v / n, 4) for k, v in sims["seed"].items()},
+            "bidProb": round(sims["bid"], 3), "titleProb": round(sims["title"], 3), "autoBid": round(sims["auto"], 3),
+            "seedDist": {**{k: round(v, 4) for k, v in sims["seeds"].items()}, "out": round(1 - sims["bid"], 4)},
+            "openingRound": round(sims["opening"], 3),
+            "sites": {k: round(v, 4) for k, v in sims["sites"].items()},
+            "regions": {k: round(v, 4) for k, v in sims["regions"].items()},
+            "reach": {k: round(v, 4) for k, v in sims["reach"].items()},
+            "field": [{"team": name(x["id"]), "id": x["id"], "bid": round(x["bid"], 3), "seed": round(x["seed"], 2)} for x in sims["field"][:80]],
             "rankRange": [ranks[int(0.1 * n)], ranks[n // 2], ranks[int(0.9 * n)]],
         },
         "resume": resume, "upcoming": upcoming, "matchups": matchups, "bigTen": b10,
         "top": [{"team": name(t), "id": t, "rank": rank[t], "rating": round(ratings[t], 2), "record": rec.get(t, [0, 0]),
                  "conf": teams[t].get("conf", "")} for t in ranked[:40]],
     }
+    # The map's odds: where Nebraska plays in March.
+    br = {"sample": False, "sims": n,
+          "note": f"From {n:,} simulated seasons and brackets",
+          "firstWeekend": {"dates": "March 18 to 21", "sites": [[k, round(v, 3)] for k, v in sims["sites"].items() if v >= 0.005]},
+          "regionals": {"dates": "March 25 to 28", "sites": [[bracket.REGIONS[k][0], round(v, 3), k] for k, v in sims["regions"].items() if v >= 0.005]},
+          "finalFour": {"city": "Detroit", "p": round(sims["reach"]["Final Four"], 3), "dates": "April 3 and 5"},
+          "openingRound": round(sims["opening"], 3), "reach": {k: round(v, 3) for k, v in sims["reach"].items()}}
+    bpath = os.path.join(os.path.dirname(OUT_FILE), "bracket.json")
+    try:
+        with open(bpath) as f:
+            same = json.load(f) == br
+    except (OSError, ValueError):
+        same = False
+    if not same:
+        with open(bpath, "w") as f:
+            json.dump(br, f, indent=1)
     try:
         with open(OUT_FILE) as f:
             old = json.load(f)

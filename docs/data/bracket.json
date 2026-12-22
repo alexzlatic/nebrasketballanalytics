@@ -1,40 +1,41 @@
 {
- "sample": true,
- "note": "Sample odds. The bracket model is coming next.",
+ "sample": false,
+ "sims": 2000,
+ "note": "From 2,000 simulated seasons and brackets",
  "firstWeekend": {
   "dates": "March 18 to 21",
   "sites": [
    [
     "Omaha",
-    0.62
+    0.592
    ],
    [
     "Minneapolis",
-    0.13
-   ],
-   [
-    "Fort Worth",
-    0.09
-   ],
-   [
-    "Louisville",
-    0.06
-   ],
-   [
-    "Pittsburgh",
-    0.03
-   ],
-   [
-    "Sacramento",
-    0.02
+    0.165
    ],
    [
     "Spokane",
-    0.02
+    0.127
+   ],
+   [
+    "Sacramento",
+    0.035
+   ],
+   [
+    "Fort Worth",
+    0.031
    ],
    [
     "Charlotte",
-    0.01
+    0.024
+   ],
+   [
+    "Pittsburgh",
+    0.019
+   ],
+   [
+    "Louisville",
+    0.008
    ]
   ]
  },
@@ -42,30 +43,41 @@
   "dates": "March 25 to 28",
   "sites": [
    [
-    "Kansas City",
-    0.52,
-    "Midwest"
-   ],
-   [
     "San Antonio",
-    0.19,
+    0.415,
     "South"
    ],
    [
-    "New York",
-    0.15,
-    "East"
+    "Los Angeles",
+    0.229,
+    "West"
    ],
    [
-    "Los Angeles",
-    0.12,
-    "West"
+    "Kansas City",
+    0.179,
+    "Midwest"
+   ],
+   [
+    "New York",
+    0.176,
+    "East"
    ]
   ]
  },
  "finalFour": {
   "city": "Detroit",
-  "p": 0.11,
+  "p": 0.16,
   "dates": "April 3 and 5"
+ },
+ "openingRound": 0.006,
+ "reach": {
+  "Field": 1.0,
+  "First Round": 0.998,
+  "Second Round": 0.877,
+  "Sweet 16": 0.572,
+  "Elite Eight": 0.297,
+  "Final Four": 0.16,
+  "Title game": 0.073,
+  "Champion": 0.029
  }
 }

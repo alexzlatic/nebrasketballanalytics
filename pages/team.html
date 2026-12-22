@@ -23,7 +23,8 @@
 
   <section class="a-card" id="bracket-card" data-chapter="Bracket outlook">
     <h2>Bracket outlook</h2>
-    <p class="a-sub">From each simulated season's final rating rank: roughly the top 46 teams are at-large calibre, seeded four to a line. A fan model, not the committee.</p>
+    <p class="a-sub">Every remaining game is simulated, conference tournaments included, with ratings reacting to each result. Each simulated season then picks a 76-team field and seeds it on a blend of predictive rank, wins above bubble and strength of record. A fan model, not the committee.</p>
+    <div class="t-quads" data-draw="reach"></div>
     <div class="t-gauges" data-draw="gauges"></div>
     <div class="t-seeds" data-draw="seeds" role="list" aria-label="Chance of each seed line"></div>
   </section>
@@ -199,18 +200,29 @@
       const lab = document.createElement('span'); lab.textContent = label;
       d.appendChild(lab); el.appendChild(d);
       const go = () => {
-        if (window.tReduce()) { arc.attr('stroke-dashoffset', C * (1 - p)); num.text(`${Math.round(p * 100)}%`); return; }
+        const pct = (v) => (v >= 99.5 && p < 1 ? '>99%' : `${Math.round(v)}%`);
+        num.style('font-size', p >= 0.995 ? '20px' : null);
+        if (window.tReduce()) { arc.attr('stroke-dashoffset', C * (1 - p)); num.text(pct(p * 100)); return; }
         arc.transition().duration(1200).ease(d3.easeCubicOut).attr('stroke-dashoffset', C * (1 - p));
-        num.transition().duration(1200).ease(d3.easeCubicOut).tween('text', function () { const i = d3.interpolateNumber(0, p * 100); return (k) => this.textContent = `${Math.round(i(k))}%`; });
+        num.transition().duration(1200).ease(d3.easeCubicOut).tween('text', function () { const i = d3.interpolateNumber(0, p * 100); return (k) => this.textContent = pct(i(k)); });
       };
       if ('IntersectionObserver' in window) { const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { io.disconnect(); go(); } }, { threshold: 0.4 }); io.observe(d); } else go();
     });
   });
 
+  dash.draw('reach', (el) => {
+    const t = window.T(); if (!t || !t.projection.reach) return;
+    const r = t.projection.reach;
+    el.replaceChildren(...[['Sweet 16', 'Sweet 16'], ['Elite Eight', 'Elite Eight'], ['Final Four', 'Final Four'], ['Champion', 'Title']].map(([k, l]) => {
+      const d = document.createElement('div'); d.className = 't-quad';
+      const a = document.createElement('b'); a.textContent = l; const b = document.createElement('span'); b.textContent = `${Math.round((r[k] || 0) * 100)}%`;
+      d.append(a, b); return d;
+    }));
+  });
   dash.draw('seeds', (el) => {
     const t = window.T(); if (!t) return;
     const sd = t.projection.seedDist;
-    const lines = d3.range(1, 12).map((k) => [String(k), sd[k] || 0]).concat([['out', sd.out || 0]]);
+    const lines = d3.range(1, 13).map((k) => [String(k), sd[k] || 0]).concat([['out', sd.out || 0]]);
     const best = lines.reduce((a, b) => (b[1] > a[1] ? b : a));
     el.replaceChildren(...lines.map(([k, p], i) => {
       const row = document.createElement('div'); row.className = 't-seed' + (k === best[0] ? ' best' : ''); row.setAttribute('role', 'listitem');

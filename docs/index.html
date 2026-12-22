@@ -189,7 +189,7 @@
 
 <script>
   // Map: where Nebraska is likely to play in March.
-  dash.draw('hmMapNote', (el) => { const b = dash.data('bracket'); el.textContent = b.status === 'ok' && b.meta.sample ? 'Sample odds until the bracket model is in' : ''; });
+  dash.draw('hmMapNote', (el) => { const b = dash.data('bracket'); el.textContent = b.status !== 'ok' ? '' : b.meta.sample ? 'Sample odds until the bracket model is in' : b.meta.note; });
   dash.draw('hmMap', {
     mount(el) {
       const bar = d3.select(el).append('div').attr('class', 'hm-map-bar');
@@ -224,7 +224,8 @@
       }
       s.seg.selectAll('button').attr('aria-pressed', function () { return String(this.dataset.v === s.view); });
       const round = br[s.view];
-      s.cap.text(`${s.view === 'firstWeekend' ? 'First and second round sites' : 'Regional sites'}, ${round.dates}`);
+      const s16 = br.reach && br.reach['Sweet 16'];
+      s.cap.text(s.view === 'firstWeekend' ? `First and second round sites, ${round.dates}` : `Region Nebraska is placed in${s16 ? `; it plays there with a Sweet 16 run (${Math.round(s16 * 100)}%)` : ''}`);
       const sites = round.sites.map((d, i) => { const [x, y] = map.sites[d[0]]; return { city: d[0], p: d[1], region: d[2], x, y, i }; });
       s.svg.attr('aria-label', `Map of likely ${s.view === 'firstWeekend' ? 'first-weekend' : 'regional'} sites: ` + sites.slice(0, 4).map((d) => `${d.city} ${Math.round(d.p * 100)}%`).join(', '));
       const R = (p) => 6 + 40 * Math.sqrt(p);
@@ -243,9 +244,12 @@
       node.style('opacity', 1);
       node.select('.dot').attr('fill', (d) => (d.i === 0 ? '#d00000' : '#4f6d8f')).attr('fill-opacity', (d) => (d.i === 0 ? 0.92 : 0.55)).transition(t).attr('r', (d) => R(d.p));
       node.select('.pulse').attr('r', (d) => R(d.p)).attr('fill', '#d00000').style('display', (d) => (d.i === 0 && !HM.reduce() ? null : 'none'));
-      const right = (d) => d.x < 800;
-      node.select('.hm-map-pct').attr('x', (d) => (right(d) ? R(d.p) + 6 : -R(d.p) - 6)).attr('y', -1).attr('text-anchor', (d) => (right(d) ? 'start' : 'end')).text((d) => `${Math.round(d.p * 100)}%`);
-      node.select('.hm-map-city').attr('x', (d) => (right(d) ? R(d.p) + 6 : -R(d.p) - 6)).attr('y', 14).attr('text-anchor', (d) => (right(d) ? 'start' : 'end')).text((d) => (d.region ? `${d.city}, ${d.region}` : d.city));
+      // Labels sit to the right of each circle, except on the East Coast, where they go underneath.
+      const below = (d) => d.x > 800;
+      node.select('.hm-map-pct').attr('x', (d) => (below(d) ? 0 : R(d.p) + 6)).attr('y', (d) => (below(d) ? R(d.p) + 17 : -1))
+        .attr('text-anchor', (d) => (below(d) ? 'middle' : 'start')).text((d) => `${Math.round(d.p * 100)}%`);
+      node.select('.hm-map-city').attr('x', (d) => (below(d) ? 0 : R(d.p) + 6)).attr('y', (d) => (below(d) ? R(d.p) + 31 : 14))
+        .attr('text-anchor', (d) => (below(d) ? 'middle' : 'start')).text((d) => (d.region ? `${d.city}, ${d.region}` : d.city));
     },
   });
 </script>
