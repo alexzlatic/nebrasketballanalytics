@@ -1,0 +1,123 @@
+<div class="a-wrap rk">
+  <section id="top" data-chapter="Rankings">
+    <h1 class="a-title">Rankings</h1>
+    <p class="rd-lede" data-draw="rkLede">Every Division I team in our rating, wins above bubble and strength of record.</p>
+  </section>
+
+  <section class="a-card" id="table" data-chapter="All teams" aria-labelledby="rk-title">
+    <h2 id="rk-title" class="sr-only">All teams</h2>
+    <div class="rk-bar">
+      <div class="a-seg" role="group" aria-label="Rank by" data-draw="rkSort"></div>
+      <label class="rk-search"><span class="sr-only">Find a team</span><input type="search" id="rk-q" placeholder="Find a team" autocomplete="off"></label>
+      <label class="a-ctl" for="rk-conf">Conference <select class="dash-select" id="rk-conf" data-draw="rkConf"></select></label>
+      <button type="button" class="btn" id="rk-neb">Jump to Nebraska</button>
+    </div>
+    <p class="a-sub" data-draw="rkSub"></p>
+    <div class="rk-wrap">
+      <table class="rk-table" data-draw="rkTable"></table>
+    </div>
+  </section>
+</div>
+
+<script>
+  window.RK = {
+    d: () => { const x = dash.data('rank'); return x.status === 'ok' && x.meta ? x.meta : null; },
+    el: (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    sg: (v, n = 1) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(n),
+    pct: (p) => (!p ? '—' : p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),
+    logo: (t, size = 24) => {
+      const w = RK.el('span', 'rd-logo'); w.style.width = w.style.height = size + 'px';
+      const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.width = img.height = size;
+      img.src = `https://a.espncdn.com/i/teamlogos/ncaa/500/${t.id}.png`;
+      img.onerror = () => { w.classList.add('fallback'); w.style.background = t.color || '#8a919c'; w.textContent = (t.abbr || t.team).slice(0, 3); img.remove(); };
+      w.appendChild(img); return w;
+    },
+    SORTS: {
+      rating: { label: 'Rating', key: 'rank', note: 'Points better than an average team on a neutral floor.' },
+      wab: { label: 'WAB', key: 'wabRank', note: 'Wins above bubble: wins compared with what a bubble team would have against the same schedule.' },
+      sor: { label: 'SOR', key: 'sorRank', note: 'Strength of record: wins compared with what a top-25 team would have against the same schedule.' },
+      bid: { label: 'NCAA odds', key: null, note: 'Chance to make the 76-team field, from the season and bracket simulations.' },
+    },
+  };
+</script>
+
+<script>
+  dash.draw('rkLede', (el) => { const d = RK.d(); if (d) el.textContent = `All ${d.teams.length} Division I teams in our rating, wins above bubble and strength of record, with NCAA tournament odds from ${d.sims.toLocaleString()} simulated seasons.`; });
+  dash.draw('rkSort', (el) => {
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      Object.entries(RK.SORTS).forEach(([k, v]) => { const b = RK.el('button', null, v.label); b.type = 'button'; b.dataset.v = k; b.addEventListener('click', () => dash.setParams({ sort: k })); el.appendChild(b); });
+    }
+    const s = dash.params().sort || 'rating';
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s)));
+  });
+  dash.draw('rkSub', (el) => { el.textContent = (RK.SORTS[dash.params().sort] || RK.SORTS.rating).note; });
+  dash.draw('rkConf', (sel) => {
+    const d = RK.d(); if (!d) return;
+    if (!sel.dataset.built) {
+      sel.dataset.built = '1';
+      const confs = [...new Set(d.teams.map((t) => t.conf).filter(Boolean))].sort();
+      sel.append(new Option('All', ''), ...confs.map((c) => new Option(c, c)));
+      sel.addEventListener('change', () => dash.setParams({ conf: sel.value }));
+    }
+    sel.value = dash.params().conf || '';
+  });
+  window.rkQuery = '';
+  document.getElementById('rk-q').addEventListener('input', (e) => { window.rkQuery = e.target.value.trim().toLowerCase(); dash.draw('rkTable'); });
+  document.getElementById('rk-neb').addEventListener('click', () => {
+    window.rkQuery = ''; document.getElementById('rk-q').value = '';
+    const go = () => { const r = document.querySelector('.rk-table tr.us'); if (r) { r.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); } };
+    if (dash.params().conf) { dash.setParams({ conf: '' }); setTimeout(go, 120); } else { dash.draw('rkTable'); go(); }
+  });
+
+  dash.draw('rkTable', (el) => {
+    const d = RK.d(); if (!d) return;
+    const p = dash.params(); const sort = RK.SORTS[p.sort] ? p.sort : 'rating';
+    let rows = d.teams.slice();
+    if (sort === 'bid') rows.sort((a, b) => b.bid - a.bid || (a.seed ?? 99) - (b.seed ?? 99) || a.rank - b.rank);
+    else rows.sort((a, b) => (a[RK.SORTS[sort].key] ?? 999) - (b[RK.SORTS[sort].key] ?? 999));
+    const pos = new Map(rows.map((t, i) => [t.id, i + 1]));
+    if (p.conf) rows = rows.filter((t) => t.conf === p.conf);
+    if (window.rkQuery) rows = rows.filter((t) => t.team.toLowerCase().includes(window.rkQuery) || t.conf.toLowerCase().includes(window.rkQuery));
+    const cols = [
+      ['#', 'n', '6%'], ['Team', 'team', '26%'], ['Record', 'rec', '9%'],
+      ['Rating', 'rating', '13%'], ['WAB', 'wab', '13%'], ['SOR', 'sor', '12%'], ['NCAA odds', 'bid', '11%'], ['Avg. seed', 'seed', '10%'],
+    ];
+    const head = RK.el('thead'); const hr = RK.el('tr');
+    cols.forEach(([label, k, w]) => {
+      const th = RK.el('th'); th.scope = 'col'; th.style.width = w; th.className = 'c-' + k + (k === sort ? ' on' : '');
+      if (RK.SORTS[k]) {
+        const b = RK.el('button', null, label); b.type = 'button'; b.addEventListener('click', () => dash.setParams({ sort: k }));
+        b.setAttribute('aria-label', `Rank by ${label}`); th.appendChild(b);
+        th.setAttribute('aria-sort', k === sort ? 'ascending' : 'none');
+      } else th.textContent = label;
+      hr.appendChild(th);
+    });
+    head.appendChild(hr);
+    const body = RK.el('tbody');
+    const rankCell = (v, r, k) => {
+      const td = RK.el('td', 'c-' + k + (k === sort ? ' on' : ''));
+      const box = RK.el('span', 'rk-val'); box.append(RK.el('b', null, v), RK.el('span', 'rk-r', r ? `#${r}` : '—')); td.appendChild(box); return td;
+    };
+    rows.forEach((t) => {
+      const tr = RK.el('tr', t.id === '158' ? 'us' : null);
+      tr.appendChild(RK.el('td', 'c-n', String(pos.get(t.id))));
+      const th = RK.el('th', 'c-team'); th.scope = 'row';
+      const nm = RK.el('span', 'rk-name'); nm.append(RK.logo(t), RK.el('span', 'rk-team', t.team));
+      const sub = RK.el('span', 'rk-conf', t.conf); const box = RK.el('span', 'rk-tb'); box.append(nm, sub); th.appendChild(box);
+      tr.appendChild(th);
+      tr.appendChild(RK.el('td', 'c-rec', `${t.record[0]}–${t.record[1]}`));
+      tr.appendChild(rankCell(RK.sg(t.rating), t.rank, 'rating'));
+      tr.appendChild(rankCell(RK.sg(t.wab, 2), t.wabRank, 'wab'));
+      tr.appendChild(rankCell(RK.sg(t.sor, 2), t.sorRank, 'sor'));
+      const bid = RK.el('td', 'c-bid' + (sort === 'bid' ? ' on' : ''));
+      const bb = RK.el('span', 'rk-bid'); const bar = RK.el('i'); bar.style.width = `${Math.round(t.bid * 100)}%`; bb.append(bar, RK.el('b', null, RK.pct(t.bid))); bid.appendChild(bb);
+      tr.appendChild(bid);
+      tr.appendChild(RK.el('td', 'c-seed', t.seed != null ? t.seed.toFixed(1) : '—'));
+      body.appendChild(tr);
+    });
+    if (!rows.length) { const tr = RK.el('tr'); const td = RK.el('td', 'rk-empty', 'No teams match. Clear the search or pick another conference.'); td.colSpan = cols.length; tr.appendChild(td); body.appendChild(tr); }
+    el.className = 'rk-table sort-' + sort;
+    el.replaceChildren(head, body);
+  });
+</script>

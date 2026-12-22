@@ -44,6 +44,8 @@ PAGES = {
                       data={"team": "data/team.json"}, params={"game": ""}),
     "road.html": dict(title="Road to Detroit", desc="Where Nebraska could play in the NCAA tournament, from thousands of simulated seasons: city odds, who's in the way, a rooting guide and likely opponents.",
                       data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home"}),
+    "rankings.html": dict(title="Rankings", desc="Every Division I team in our rating, wins above bubble and strength of record, with NCAA tournament odds.",
+                          data={"rank": "data/rankings.json"}, params={"sort": "rating", "conf": ""}),
     "about.html": dict(title="Method", desc="How the Nebrasketball Analytics numbers are built.", data={"meta": "data/meta.json"}, params={}),
 }
 

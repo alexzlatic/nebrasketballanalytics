@@ -103,9 +103,9 @@
     const seed = seeds.reduce((a, b) => (sd[b] > sd[a] ? b : a), seeds[0]);
     const q = n.quadRecord;
     const tiles = [
-      { label: 'Rating', value: HM.sg(n.rating, 1), rank: n.rank, href: 'team.html', note: 'points better than average' },
-      { label: 'Wins above bubble', value: HM.sg(n.wab, 1), rank: n.wabRank, href: '#wab' },
-      { label: 'Strength of record', value: '#' + n.sorRank, rank: n.sorRank, href: 'team.html', bareRank: true },
+      { label: 'Rating', value: HM.sg(n.rating, 1), rank: n.rank, href: 'rankings.html' + HM.hash({ sort: 'rating' }), note: 'points better than average' },
+      { label: 'Wins above bubble', value: HM.sg(n.wab, 1), rank: n.wabRank, href: 'rankings.html' + HM.hash({ sort: 'wab' }) },
+      { label: 'Strength of record', value: '#' + n.sorRank, rank: n.sorRank, href: 'rankings.html' + HM.hash({ sort: 'sor' }), bareRank: true },
       { label: 'Quadrant 1', value: HM.rec(q[1]), href: 'team.html', note: `Q2 ${HM.rec(q[2])}, Q3 ${HM.rec(q[3])}, Q4 ${HM.rec(q[4])}` },
       { label: 'Big Ten title', value: `${Math.round(p.titleProb * 100)}%`, href: 'team.html', note: 'regular-season odds' },
       { label: 'Projected seed', value: seed, href: 'team.html', note: `${Math.round(p.bidProb * 100)}% to make the field`, dark: true },
@@ -118,7 +118,7 @@
         row.append(HM.el('b', d.bareRank ? 'plain' : null, d.bareRank ? `of ${of}` : '#' + d.rank));
         const bar = HM.el('i', 'hm-rank-bar'); bar.style.setProperty('--at', `${(100 * (d.rank - 1)) / (of - 1)}%`);
         row.append(bar); a.append(row);
-        a.setAttribute('aria-label', `${d.label}: ${d.value}, ranked ${d.rank} of ${of}`);
+        a.setAttribute('aria-label', `${d.label}: ${d.value}, ranked ${d.rank} of ${of}. See every team.`);
       } else a.append(HM.el('span', 'hm-tile-note', d.note));
       el.appendChild(a);
     });

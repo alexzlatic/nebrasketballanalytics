@@ -37,6 +37,11 @@ MISMATCH_FLOOR = 0.35
 PRESEASON_KEEP = 0.7
 PRESEASON_GAMES = 6.0
 PRESEASON_DAYS = 90
+CONF_NAMES = {"1": "America East", "2": "ACC", "3": "Atlantic 10", "4": "Big East", "5": "Big Sky", "6": "Big South", "7": "Big Ten",
+              "8": "Big 12", "9": "Big West", "10": "CAA", "11": "Conference USA", "12": "Ivy League", "13": "MAAC", "14": "MAC",
+              "16": "MEAC", "18": "Missouri Valley", "19": "NEC", "20": "Ohio Valley", "21": "Pac-12", "22": "Patriot League", "23": "SEC",
+              "24": "SoCon", "25": "Southland", "26": "SWAC", "27": "Sun Belt", "29": "West Coast", "30": "WAC", "44": "Mountain West",
+              "45": "Horizon League", "46": "ASUN", "49": "Summit League", "62": "American"}
 NEW_TEAM_PRIOR = -5.0  # a team with no rating last season starts a little below average
 NON_DI = "NONDI"
 BUBBLE_RANK = 50     # roughly the last at-large spot in a 76-team field, in this rating
@@ -390,6 +395,19 @@ def build():
         "top": [{"team": name(t), "id": t, "rank": rank[t], "rating": round(ratings[t], 2), "record": rec.get(t, [0, 0]),
                  "conf": teams[t].get("conf", "")} for t in ranked[:40]],
     }
+    # Every team, for the rankings page
+    field = {x["id"]: x for x in sims["field"]}
+    rows = []
+    for t in ranked:
+        f = field.get(t, {})
+        rows.append({"id": t, "team": name(t), "conf": CONF_NAMES.get(conf_of.get(t), ""), "record": rec.get(t, [0, 0]),
+                     "confRecord": conf_rec.get(t, [0, 0]), "rating": round(ratings[t], 2), "rank": rank[t],
+                     "wab": round(wab.get(t, 0), 2), "wabRank": wab_rank.get(t), "sor": round(sor.get(t, 0), 2), "sorRank": sor_rank.get(t),
+                     "bid": round(f.get("bid", 0), 3), "seed": round(f["seed"], 1) if f.get("bid", 0) >= 0.01 else None,
+                     "color": teams[t]["color"], "abbr": teams[t].get("abbr", "")})
+    with open(os.path.join(os.path.dirname(OUT_FILE), "rankings.json"), "w") as f:
+        json.dump({"updated": now.isoformat(timespec="seconds"), "sims": n, "teams": rows}, f, separators=(",", ":"))
+
     # The map's odds: where Nebraska plays in March.
     br = {"sample": False, "sims": n,
           "note": f"From {n:,} simulated seasons and brackets",
