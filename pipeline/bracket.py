@@ -83,6 +83,82 @@ def place_line(group, tids, confs, conf_regions, dist_reg):
     return dict(zip(group, best))
 
 
+def build_bracket(field, autos, order_key, ids, conf_ix, dist_reg, dist_site):
+    """One bracket from a seed-ordered field (best first): Opening Round pairs, seed lines, regions and
+    first-weekend sites for the top four lines, then lines 5-16 by S-curve with conference separation in pods.
+    Returns slots (64, in seed-list order), bracket {region: {line: slot}}, site_of {(region, pod line): site},
+    region_of, line_of and the regions in order of strength."""
+    aq_low = [i for i in field if i in autos][-12:]
+    al_low = [i for i in field if i not in autos][-12:]
+    partner = {}
+    for grp in (aq_low, al_low):
+        grp = sorted(grp, key=order_key)
+        for k in range(0, len(grp) - 1, 2):
+            partner[grp[k]] = grp[k + 1]; partner[grp[k + 1]] = grp[k]
+    slots, seen = [], set()
+    for i in field:
+        if i in seen:
+            continue
+        if i in partner:
+            slots.append((i, partner[i])); seen.update((i, partner[i]))
+        else:
+            slots.append((i,)); seen.add(i)
+    assert len(slots) == 64, len(slots)
+    line_of = {}
+    for k, sl in enumerate(slots):
+        for i in sl:
+            line_of[i] = k // 4 + 1
+
+    # Top four lines: closest regional site, then closest first-weekend site, in seed-list order.
+    region_of, site_of = {}, {}
+    filled = {rg: set() for rg in REGIONS}
+    conf_regions = defaultdict(list)
+    site_load = Counter()
+    placed = {}
+    for line in range(1, 5):
+        group = [slots[k][0] for k in range((line - 1) * 4, line * 4)]
+        rg_of = place_line(group, [ids[i] for i in group], [conf_ix[i] for i in group], conf_regions, dist_reg)
+        for i in group:
+            rg = rg_of[i]; region_of[i] = rg; filled[rg].add(line); conf_regions[conf_ix[i]].append(rg)
+        for i in group:
+            t = ids[i]; rg = region_of[i]
+            so = sorted((st for st in FIRST_WEEKEND if site_load[st] < 2 and t not in HOME_COURT_BAN.get(st, ())), key=lambda st: dist_site[st][t])
+            if so:
+                st = so[0]
+            else:
+                # Only this team's home arena is left: trade sites with an earlier team that can play there.
+                free = next(x for x in FIRST_WEEKEND if site_load[x] < 2)
+                swap = next(k for k, v in placed.items() if v != free and ids[k[2]] not in HOME_COURT_BAN.get(free, ()))
+                st = site_of[swap[:2]]
+                site_of[swap[:2]] = free; placed[swap] = free
+            site_of[(rg, line)] = st; site_load[st] += 1; placed[(rg, line, i)] = st
+    # Region strength: by the seed-list spot of each region's 1 seed.
+    strong = sorted(REGIONS, key=lambda rg: next(k for k in range(4) if region_of[slots[k][0]] == rg))
+    bracket = {rg: {} for rg in REGIONS}
+    for k in range(16):
+        bracket[region_of[slots[k][0]]][k // 4 + 1] = slots[k]
+    for line in range(5, 17):
+        group = slots[(line - 1) * 4: line * 4]
+        order = strong if line % 2 else strong[::-1]
+        assign = dict(zip(order, group))
+        # Keep conference mates out of the same pod where a swap on the line fixes it.
+        def clash(rg, sl):
+            pod = POD_OF_LINE[line]
+            mates = [bracket[rg].get(l) for l in POD_OF_LINE if POD_OF_LINE[l] == pod and l != line]
+            cs = {conf_ix[j] for m in mates if m for j in m}
+            return any(conf_ix[j] in cs and conf_ix[j] for j in sl)
+        for rg in order:
+            if clash(rg, assign[rg]):
+                for other in order:
+                    if other != rg and not clash(rg, assign[other]) and not clash(other, assign[rg]):
+                        assign[rg], assign[other] = assign[other], assign[rg]
+                        break
+        for rg, sl in assign.items():
+            bracket[rg][line] = sl
+
+    return slots, bracket, site_of, region_of, line_of, strong
+
+
 def tourney_order(p):
     """Seed order of a standard single-elimination bracket with p (a power of two) slots."""
     order = [1]
@@ -230,6 +306,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     out = Counter()
     seeds, sites, regions, reach = Counter(), Counter(), Counter(), Counter()
     field_count, avg_seed = Counter(), defaultdict(float)
+    line_count = defaultdict(Counter); team_reach = defaultdict(Counter); auto_count = Counter()  # for the projected bracket
     neb_line = np.zeros(S, dtype=int); neb_best = np.full(S, -1); neb_pos = np.zeros(S, dtype=int)
     neb_site = np.full(S, "", dtype=object); neb_region = np.full(S, "", dtype=object)
     top16 = np.zeros((S, T), dtype=bool)
@@ -245,80 +322,14 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
             t = champ[s]
             if t < 0:
                 continue
-            autos.add(int(t))
+            autos.add(int(t)); auto_count[(c, int(t))] += 1
         pool = [i for i in np.argsort(sc) if elig[i] and i not in autos]
         at_large = pool[:FIELD - len(autos)]
         field = sorted(list(autos) + at_large, key=lambda i: sc[i])
-        aq_low = [i for i in field if i in autos][-12:]
-        al_low = [i for i in field if i not in autos][-12:]
-        partner = {}
-        for grp in (aq_low, al_low):
-            grp = sorted(grp, key=lambda i: sc[i])
-            for k in range(0, len(grp) - 1, 2):
-                partner[grp[k]] = grp[k + 1]; partner[grp[k + 1]] = grp[k]
-        slots, seen = [], set()
-        for i in field:
-            if i in seen:
-                continue
-            if i in partner:
-                slots.append((i, partner[i])); seen.update((i, partner[i]))
-            else:
-                slots.append((i,)); seen.add(i)
-        assert len(slots) == 64, len(slots)
-        line_of = {}
+        slots, bracket, site_of, region_of, line_of, strong = build_bracket(field, autos, lambda i: sc[i], ids, conf_ix, dist_reg, dist_site)
         for k, sl in enumerate(slots):
             for i in sl:
-                line_of[i] = k // 4 + 1
-                field_count[ids[i]] += 1
-                avg_seed[ids[i]] += k // 4 + 1
-
-        # Top four lines: closest regional site, then closest first-weekend site, in seed-list order.
-        region_of, site_of = {}, {}
-        filled = {rg: set() for rg in REGIONS}
-        conf_regions = defaultdict(list)
-        site_load = Counter()
-        placed = {}
-        for line in range(1, 5):
-            group = [slots[k][0] for k in range((line - 1) * 4, line * 4)]
-            rg_of = place_line(group, [ids[i] for i in group], [conf_ix[i] for i in group], conf_regions, dist_reg)
-            for i in group:
-                rg = rg_of[i]; region_of[i] = rg; filled[rg].add(line); conf_regions[conf_ix[i]].append(rg)
-            for i in group:
-                t = ids[i]; rg = region_of[i]
-                so = sorted((st for st in FIRST_WEEKEND if site_load[st] < 2 and t not in HOME_COURT_BAN.get(st, ())), key=lambda st: dist_site[st][t])
-                if so:
-                    st = so[0]
-                else:
-                    # Only this team's home arena is left: trade sites with an earlier team that can play there.
-                    free = next(x for x in FIRST_WEEKEND if site_load[x] < 2)
-                    swap = next(k for k, v in placed.items() if v != free and ids[k[2]] not in HOME_COURT_BAN.get(free, ()))
-                    st = site_of[swap[:2]]
-                    site_of[swap[:2]] = free; placed[swap] = free
-                site_of[(rg, line)] = st; site_load[st] += 1; placed[(rg, line, i)] = st
-        # Region strength: by the seed-list spot of each region's 1 seed.
-        strong = sorted(REGIONS, key=lambda rg: next(k for k in range(4) if region_of[slots[k][0]] == rg))
-        bracket = {rg: {} for rg in REGIONS}
-        for k in range(16):
-            bracket[region_of[slots[k][0]]][k // 4 + 1] = slots[k]
-        for line in range(5, 17):
-            group = slots[(line - 1) * 4: line * 4]
-            order = strong if line % 2 else strong[::-1]
-            assign = dict(zip(order, group))
-            # Keep conference mates out of the same pod where a swap on the line fixes it.
-            def clash(rg, sl):
-                pod = POD_OF_LINE[line]
-                mates = [bracket[rg].get(l) for l in POD_OF_LINE if POD_OF_LINE[l] == pod and l != line]
-                cs = {conf_ix[j] for m in mates if m for j in m}
-                return any(conf_ix[j] in cs and conf_ix[j] for j in sl)
-            for rg in order:
-                if clash(rg, assign[rg]):
-                    for other in order:
-                        if other != rg and not clash(rg, assign[other]) and not clash(other, assign[rg]):
-                            assign[rg], assign[other] = assign[other], assign[rg]
-                            break
-            for rg, sl in assign.items():
-                bracket[rg][line] = sl
-
+                field_count[ids[i]] += 1; avg_seed[ids[i]] += k // 4 + 1; line_count[ids[i]][k // 4 + 1] += 1
         for k in range(16):
             top16[s, slots[k][0]] = True
         occ = defaultdict(list)
@@ -361,19 +372,27 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
                     teams_in.append(t)
             if me in teams_in and best is None:
                 best = 1
+            for t in teams_in:
+                team_reach[t][1] += 1
             rnd = 1
             while len(teams_in) > 1:
                 nxt = [play(teams_in[j], teams_in[j + 1], rnd) for j in range(0, len(teams_in), 2)]
                 rnd += 1
                 if me in nxt:
                     best = rnd
+                for t in nxt:
+                    team_reach[t][rnd] += 1
                 teams_in = nxt
             champs[rg] = teams_in[0]
         ones = sorted(REGIONS, key=lambda rg: strong.index(rg))
         semi = [play(champs[ones[0]], champs[ones[3]], 5), play(champs[ones[1]], champs[ones[2]], 5)]
         if me in semi:
             best = 6
-        if play(semi[0], semi[1], 6) == me:
+        winner = play(semi[0], semi[1], 6)
+        for t in semi:
+            team_reach[t][6] += 1
+        team_reach[winner][7] += 1
+        if winner == me:
             best = 7
         if best is not None:
             neb_best[s] = best
@@ -383,6 +402,44 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
         out["bid"] += me in line_of
         c = conf_ix[me]
         out["auto"] += (c in auto and auto[c][0][s] == me)
+
+    # ---- the projected bracket: one bracket that sums up the simulations
+    mean_score = score.mean(axis=0)
+    aq = {}
+    for (c, i), k in auto_count.items():
+        if c not in aq or k > auto_count[(c, aq[c])]:
+            aq[c] = i
+    aq_set = set(aq.values())
+    pool = sorted((i for i in range(T) if elig[i] and i not in aq_set), key=lambda i: (-field_count[ids[i]], mean_score[i]))
+    proj_field = sorted(list(aq_set) + pool[:FIELD - len(aq_set)], key=lambda i: mean_score[i])
+    p_slots, p_bracket, p_site, p_region, p_line, p_strong = build_bracket(proj_field, aq_set, lambda i: mean_score[i], ids, conf_ix, dist_reg, dist_site)
+    p_ones = sorted(REGIONS, key=lambda rg: p_strong.index(rg))
+    out_list = [i for i in pool[FIELD - len(aq_set):FIELD - len(aq_set) + 8]]
+    at_large_in = [i for i in proj_field if i not in aq_set]
+    def team_row(i):
+        t = ids[i]; fc = field_count[t]
+        return {"id": t, "bid": round(fc / S, 3), "avgSeed": round(avg_seed[t] / fc, 2) if fc else None,
+                "auto": i in aq_set, "autoProb": round(max((k for (c, j), k in auto_count.items() if j == i), default=0) / S, 3),
+                "lines": {str(l): round(v / S, 3) for l, v in sorted(line_count[t].items()) if v / S >= 0.01},
+                "reach": {r: round(team_reach[i][k] / S, 3) for k, r in enumerate(rounds) if k >= 3},
+                "score": round(float(mean_score[i]), 1)}
+    projected = {
+        "regions": [{"name": rg, "city": REGIONS[rg][0], "strength": p_strong.index(rg) + 1,
+                     "pods": [{"site": p_site[(rg, pod_line)], "games": [[{"line": l, "teams": [team_row(i) for i in p_bracket[rg][l]]} for l in (x, y)]
+                                                                                   for x, y in FIRST_ROUND if POD_OF_LINE[x] == pod_line]}
+                              for pod_line in (1, 4, 3, 2)]}
+                    for rg in REGIONS],
+        "semis": [[p_ones[0], p_ones[3]], [p_ones[1], p_ones[2]]],
+        "openingRound": [{"line": p_line[sl[0]], "region": next(rg for rg in REGIONS if sl in p_bracket[rg].values()),
+                          "teams": [team_row(i) for i in sl]} for sl in p_slots if len(sl) == 2],
+        "seedList": [team_row(i) for i in proj_field],
+        "lastIn": [team_row(i) for i in at_large_in[-4:]][::-1],
+        "lastByes": [team_row(i) for i in at_large_in[-16:-12]][::-1],  # the last 12 at-large teams all play in the Opening Round
+        "firstOut": [team_row(i) for i in out_list[:4]],
+        "nextOut": [team_row(i) for i in out_list[4:8]],
+        "title": sorted(({"id": ids[i], "p": round(team_reach[i][7] / S, 3), "f4": round(team_reach[i][5] / S, 3)} for i in range(T) if team_reach[i][7] / S >= 0.005),
+                        key=lambda x: -x["p"]),
+    }
 
     # ---- regular season and conference race outputs (Nebraska and the Big Ten)
     b10 = [ix[t] for t in big_ten if t in ix]
@@ -403,6 +460,7 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
         "field": sorted(({"id": t, "bid": field_count[t] / S, "seed": avg_seed[t] / field_count[t]} for t in field_count),
                         key=lambda x: (-x["bid"], x["seed"])),
         "wab": float(np.mean(wab[:, me])), "sor": float(np.mean(sor[:, me])),
+        "projected": projected,
     }
     res["road"] = road_summary(ids=ids, teams=teams, me=me, team_id=team_id, geo=geo, played=played, reg_wins=reg_wins[:, me] + wins_now, all_wins=reg_wins,
                                neb_line=neb_line, neb_site=neb_site, neb_region=neb_region, neb_best=neb_best, neb_pos=neb_pos,

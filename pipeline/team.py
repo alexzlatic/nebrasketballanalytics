@@ -460,6 +460,24 @@ def build():
         json.dump({"updated": now.isoformat(timespec="seconds"), "sims": n, "avgPace": round(float(model.avg_pace), 1),
                    "avgEff": round(float(sum(model.f[k][2] for k in PM.COMPS)), 1), "teams": rows}, f, separators=(",", ":"))
 
+    # The projected bracket page
+    pj = sims["projected"]
+    def dress(r):
+        t = r["id"]
+        return {**r, "team": name(t), "abbr": teams.get(t, {}).get("abbr", ""), "color": teams.get(t, {}).get("color", "#8a919c"),
+                "conf": CONF_NAMES.get(conf_of.get(t), ""), "record": rec.get(t, [0, 0]), "rank": rank.get(t)}
+    def walk(x):
+        if isinstance(x, dict):
+            if "id" in x and ("bid" in x or "p" in x):
+                x = dress(x)
+            return {k: walk(v) for k, v in x.items()}
+        if isinstance(x, list):
+            return [walk(v) for v in x]
+        return x
+    proj = {"updated": now.isoformat(timespec="seconds"), "sims": n, **walk(pj)}
+    with open(os.path.join(os.path.dirname(OUT_FILE), "projected.json"), "w") as f:
+        json.dump(proj, f, separators=(",", ":"))
+
     # The map's odds: where Nebraska plays in March.
     br = {"sample": False, "sims": n,
           "note": f"From {n:,} simulated seasons and brackets",

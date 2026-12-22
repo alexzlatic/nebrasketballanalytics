@@ -1,0 +1,226 @@
+<div class="a-wrap bk">
+  <section id="top" data-chapter="Projected bracket">
+    <h1 class="a-title">Projected bracket</h1>
+    <p class="rd-lede" data-draw="bkLede">The NCAA tournament field if the season plays out as expected, from thousands of simulated seasons.</p>
+    <div class="bk-neb" data-draw="bkNeb"></div>
+  </section>
+
+  <section id="regions" data-chapter="Regions" aria-labelledby="bk-reg-title">
+    <div class="bk-head">
+      <h2 class="a-h2" id="bk-reg-title">The bracket</h2>
+      <div class="a-seg bk-tabs" role="group" aria-label="Region" data-draw="bkTabs"></div>
+    </div>
+    <p class="a-sub">Each team shows its record and its chance to reach the Final Four. Pods play the first weekend at the city shown.</p>
+    <div class="bk-grid" data-draw="bkRegions"></div>
+  </section>
+
+  <section class="a-card" id="final-four" data-chapter="Final Four" aria-labelledby="bk-ff-title">
+    <h2 class="a-h2" id="bk-ff-title">Final Four in Detroit</h2>
+    <div class="bk-ff" data-draw="bkFF"></div>
+  </section>
+
+  <section class="a-card" id="bubble" data-chapter="Bubble" aria-labelledby="bk-bub-title">
+    <h2 class="a-h2" id="bk-bub-title">The bubble</h2>
+    <p class="a-sub">At-large teams closest to the cut line, and the teams just behind them. Percentages are how often each made the field in the simulations.</p>
+    <div class="bk-bubble" data-draw="bkBubble"></div>
+  </section>
+
+  <section class="a-card" id="opening" data-chapter="Opening Round" aria-labelledby="bk-or-title">
+    <h2 class="a-h2" id="bk-or-title">Opening Round</h2>
+    <p class="a-sub">Twelve games in Dayton and Wichita: the last eight automatic qualifiers and the last eight at-large teams pair off for spots in the field of 64.</p>
+    <div class="bk-or" data-draw="bkOpening"></div>
+  </section>
+
+  <section class="a-card" id="seed-list" data-chapter="Seed list" aria-labelledby="bk-sl-title">
+    <h2 class="a-h2" id="bk-sl-title">Seed list</h2>
+    <p class="a-sub">All 76 teams, best to worst. Seed odds are the share of simulated seasons that ended on each line.</p>
+    <div class="rk-wrap"><table class="rk-table bk-sl" data-draw="bkSeedList"></table></div>
+  </section>
+
+  <section class="a-card" id="how" data-chapter="How it's built" aria-labelledby="bk-how-title">
+    <h2 class="a-h2" id="bk-how-title">How it's built</h2>
+    <p class="bk-how">Every simulated season ends with conference tournaments and a full selection: 32 automatic bids, 44 at-large teams, a seed list and a bracket placed under the committee's rules. This page sums those seasons up as one bracket. Each automatic bid goes to the team that won its conference tournament most often. The at-large spots go to the teams that made the field most often. The seed list orders all 76 by their average selection score across the simulations. The bracket is then placed with the same rules every simulation uses: the top four lines get the closest regional and first-weekend sites in seed-list order, the first four teams from a conference go to different regions, and lines 5 to 16 follow the S-curve with conference teams kept out of the same pod where a swap allows. A single bracket hides the range: a team can land in a different city here than it does most often in the simulations.</p>
+    <p class="bk-links"><a class="btn" href="rankings.html">Rankings</a><a class="btn" href="road.html">Nebraska's road to Detroit</a><a class="btn" href="about.html">Method</a></p>
+  </section>
+</div>
+
+<script>
+  window.BK = {
+    d: () => { const x = dash.data('proj'); return x.status === 'ok' && x.meta ? x.meta : null; },
+    el: (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; },
+    pct: (p) => (p == null ? '—' : p >= 0.995 ? '>99%' : p < 0.005 ? '<1%' : `${Math.round(p * 100)}%`),
+    logo: (t, size = 22) => {
+      const w = BK.el('span', 'rd-logo'); w.style.width = w.style.height = size + 'px';
+      const img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.width = img.height = size;
+      img.src = `https://a.espncdn.com/i/teamlogos/ncaa/500/${t.id}.png`;
+      img.onerror = () => { w.classList.add('fallback'); w.style.background = t.color || '#8a919c'; w.textContent = (t.abbr || t.team).slice(0, 3); img.remove(); };
+      w.appendChild(img); return w;
+    },
+    rec: (t) => `${t.record[0]}–${t.record[1]}`,
+    // One team line: seed, logo, name, record, Final Four odds
+    row: (t, line, cls) => {
+      const r = BK.el('div', 'bk-team' + (t.id === '158' ? ' us' : '') + (cls ? ' ' + cls : ''));
+      r.append(BK.el('span', 'bk-seed', String(line)), BK.logo(t), BK.el('span', 'bk-name', t.team), BK.el('span', 'bk-rec', BK.rec(t)));
+      const f4 = BK.el('span', 'bk-f4', BK.pct((t.reach || {})['Final Four']));
+      f4.title = 'Chance to reach the Final Four';
+      r.appendChild(f4);
+      return r;
+    },
+    find: (id) => { const d = BK.d(); return d && d.seedList.find((t) => t.id === id); },
+  };
+</script>
+
+<script>
+  dash.draw('bkLede', (el) => {
+    const d = BK.d(); if (!d) return;
+    const when = new Date(d.updated).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'America/Chicago' });
+    el.textContent = `The NCAA tournament field if the season plays out as expected, summed up from ${d.sims.toLocaleString()} simulated seasons. Updated ${when}.`;
+  });
+
+  dash.draw('bkNeb', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    let spot = null;
+    d.regions.forEach((rg) => rg.pods.forEach((pod) => pod.games.forEach((g) => g.forEach((s) => s.teams.forEach((t) => { if (t.id === '158') spot = { rg, pod, line: s.line, t }; })))));
+    const t = BK.find('158');
+    if (!t) { el.appendChild(BK.el('p', 'bk-neb-line', 'Nebraska is outside the projected field.')); return; }
+    const head = BK.el('div', 'bk-neb-head');
+    head.append(BK.logo(t, 40));
+    const txt = BK.el('div');
+    txt.append(BK.el('b', 'bk-neb-big', spot ? `${spot.line} seed, ${spot.rg.name}` : 'In the Opening Round'),
+      BK.el('span', 'bk-neb-sub', spot ? `First weekend in ${spot.pod.site}. Region final in ${spot.rg.city}.` : ''));
+    head.appendChild(txt);
+    el.appendChild(head);
+    const bars = BK.el('div', 'bk-neb-bars');
+    const lines = Object.entries(t.lines).map(([k, v]) => [+k, v]).sort((a, b) => a[0] - b[0]);
+    const max = Math.max(...lines.map((x) => x[1]));
+    lines.forEach(([k, v]) => {
+      const c = BK.el('div', 'bk-nb' + (spot && k === spot.line ? ' on' : ''));
+      const bar = BK.el('i'); bar.style.height = `${Math.round(8 + 52 * v / max)}px`;
+      c.append(BK.el('span', 'bk-nb-p', BK.pct(v)), bar, BK.el('span', 'bk-nb-l', String(k)));
+      bars.appendChild(c);
+    });
+    const odds = BK.el('div', 'bk-neb-odds');
+    odds.append(BK.el('span', 'bk-neb-cap', 'Seed odds'), bars);
+    const reach = BK.el('div', 'bk-neb-reach');
+    Object.entries(t.reach).forEach(([k, v]) => { const x = BK.el('div'); x.append(BK.el('b', null, BK.pct(v)), BK.el('span', null, k)); reach.appendChild(x); });
+    el.append(odds, reach);
+    const a = BK.el('a', 'btn', 'Every city Nebraska could play in'); a.href = 'road.html'; el.appendChild(a);
+  });
+
+  dash.draw('bkTabs', (el) => {
+    const d = BK.d(); if (!d) return;
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      d.regions.forEach((rg) => { const b = BK.el('button', null, rg.name); b.type = 'button'; b.dataset.v = rg.name; b.addEventListener('click', () => dash.setParams({ region: rg.name })); el.appendChild(b); });
+    }
+    const home = (d.regions.find((rg) => rg.pods.some((p) => p.games.some((g) => g.some((s) => s.teams.some((t) => t.id === '158'))))) || d.regions[0]).name;
+    const cur = dash.params().region || home;
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === cur)));
+  });
+
+  dash.draw('bkRegions', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    const home = (d.regions.find((rg) => rg.pods.some((p) => p.games.some((g) => g.some((s) => s.teams.some((t) => t.id === '158'))))) || d.regions[0]).name;
+    const cur = dash.params().region || home;
+    d.regions.forEach((rg) => {
+      const card = BK.el('article', 'bk-region' + (rg.name === cur ? ' current' : ''));
+      const h = BK.el('header', 'bk-reg-head');
+      h.append(BK.el('h3', null, rg.name), BK.el('span', null, `Regional in ${rg.city}`));
+      card.appendChild(h);
+      rg.pods.forEach((pod) => {
+        const pd = BK.el('div', 'bk-pod');
+        pd.appendChild(BK.el('div', 'bk-site', pod.site));
+        pod.games.forEach((g) => {
+          const game = BK.el('div', 'bk-game');
+          g.forEach((s) => {
+            if (s.teams.length === 2) {
+              const pair = BK.el('div', 'bk-pair');
+              pair.append(BK.row(s.teams[0], s.line), BK.row(s.teams[1], s.line));
+              pair.appendChild(BK.el('span', 'bk-pair-tag', 'Opening Round winner'));
+              game.appendChild(pair);
+            } else game.appendChild(BK.row(s.teams[0], s.line));
+          });
+          pd.appendChild(game);
+        });
+        card.appendChild(pd);
+      });
+      el.appendChild(card);
+    });
+  });
+
+  dash.draw('bkFF', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    const one = (name) => { const rg = d.regions.find((r) => r.name === name); return rg.pods[0].games[0][0].teams[0]; };
+    const semis = BK.el('div', 'bk-semis');
+    d.semis.forEach(([a, b]) => {
+      const s = BK.el('div', 'bk-semi');
+      [a, b].forEach((rg) => { const t = one(rg); const x = BK.el('div', 'bk-semi-team'); x.append(BK.el('span', 'bk-semi-rg', `${rg} region`), BK.logo(t, 26), BK.el('b', null, `${t.team}`), BK.el('span', 'bk-semi-note', '1 seed')); s.appendChild(x); });
+      semis.appendChild(s);
+    });
+    el.append(BK.el('p', 'a-sub', 'National semifinals April 3, title game April 5. Regions pair by the overall seed list: the top 1 seed\'s region meets the fourth\'s.'), semis);
+    const list = BK.el('div', 'bk-title');
+    list.appendChild(BK.el('h3', 'bk-mini', 'Most likely champions'));
+    const max = d.title[0] ? d.title[0].p : 1;
+    d.title.slice(0, 10).forEach((t) => {
+      const r = BK.el('div', 'bk-tt' + (t.id === '158' ? ' us' : ''));
+      const bar = BK.el('span', 'bk-tt-bar'); const fill = BK.el('i'); fill.style.width = `${Math.max(2, 100 * t.p / max)}%`; bar.appendChild(fill);
+      r.append(BK.logo(t), BK.el('span', 'bk-tt-name', t.team), bar, BK.el('b', null, BK.pct(t.p)));
+      list.appendChild(r);
+    });
+    const neb = d.title.find((t) => t.id === '158');
+    if (neb && d.title.indexOf(neb) >= 10) {
+      const r = BK.el('div', 'bk-tt us'); const bar = BK.el('span', 'bk-tt-bar'); const fill = BK.el('i'); fill.style.width = `${Math.max(2, 100 * neb.p / max)}%`; bar.appendChild(fill);
+      r.append(BK.logo(neb), BK.el('span', 'bk-tt-name', neb.team), bar, BK.el('b', null, BK.pct(neb.p))); list.appendChild(r);
+    }
+    el.appendChild(list);
+  });
+
+  dash.draw('bkBubble', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    [['Last four byes', d.lastByes], ['Last four in', d.lastIn], ['First four out', d.firstOut], ['Next four out', d.nextOut]].forEach(([label, list], k) => {
+      const col = BK.el('div', 'bk-bub-col' + (k >= 2 ? ' out' : ''));
+      col.appendChild(BK.el('h3', 'bk-mini', label));
+      list.forEach((t) => {
+        const r = BK.el('div', 'bk-bub' + (t.id === '158' ? ' us' : ''));
+        r.append(BK.logo(t), BK.el('span', 'bk-name', t.team), BK.el('span', 'bk-rec', BK.rec(t)), BK.el('b', null, BK.pct(t.bid)));
+        col.appendChild(r);
+      });
+      el.appendChild(col);
+    });
+  });
+
+  dash.draw('bkOpening', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    d.openingRound.slice().sort((a, b) => a.line - b.line).forEach((g) => {
+      const c = BK.el('div', 'bk-or-game');
+      c.appendChild(BK.el('div', 'bk-or-tag', `${g.line} seed, ${g.region}`));
+      g.teams.forEach((t) => c.appendChild(BK.row(t, g.line)));
+      el.appendChild(c);
+    });
+  });
+
+  dash.draw('bkSeedList', (el) => {
+    const d = BK.d(); el.replaceChildren(); if (!d) return;
+    const head = BK.el('thead'); const hr = BK.el('tr');
+    [['#', 'c-n'], ['Seed', 'c-seedn'], ['Team', 'c-team'], ['Record', 'c-rec'], ['Bid', 'c-bidp'], ['Most likely seeds', 'c-lines']].forEach(([l, c]) => { const th = BK.el('th', c, l); th.scope = 'col'; hr.appendChild(th); });
+    head.appendChild(hr);
+    const body = BK.el('tbody');
+    d.seedList.forEach((t, k) => {
+      const tr = BK.el('tr', t.id === '158' ? 'us' : null);
+      tr.appendChild(BK.el('td', 'c-n', String(k + 1)));
+      const line = d.regions.flatMap((rg) => rg.pods.flatMap((p) => p.games.flat())).find((s) => s.teams.some((x) => x.id === t.id));
+      tr.appendChild(BK.el('td', 'c-seedn', line ? String(line.line) : '—'));
+      const th = BK.el('th', 'c-team'); th.scope = 'row';
+      const nm = BK.el('span', 'rk-name'); nm.append(BK.logo(t), BK.el('span', 'rk-team', t.team));
+      const box = BK.el('span', 'rk-tb'); box.append(nm, BK.el('span', 'rk-conf', t.conf + (t.auto ? ', automatic bid' : ''))); th.appendChild(box);
+      tr.appendChild(th);
+      tr.appendChild(BK.el('td', 'c-rec', BK.rec(t)));
+      tr.appendChild(BK.el('td', 'c-bidp', BK.pct(t.bid)));
+      const lines = BK.el('td', 'c-lines');
+      Object.entries(t.lines).sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(([l, v]) => { const chip = BK.el('span', 'bk-chip'); chip.append(BK.el('b', null, l), document.createTextNode(` ${BK.pct(v)}`)); lines.appendChild(chip); });
+      tr.appendChild(lines);
+      body.appendChild(tr);
+    });
+    el.replaceChildren(head, body);
+  });
+</script>
