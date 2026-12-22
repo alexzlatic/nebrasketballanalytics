@@ -486,7 +486,8 @@ def build():
           "regionals": {"dates": "March 25 to 28", "sites": [[bracket.REGIONS[k][0], round(v, 3), k] for k, v in sims["regions"].items() if v >= 0.005]},
           "finalFour": {"city": "Detroit", "p": round(sims["reach"]["Final Four"], 3), "dates": "April 3 and 5"},
           "openingRound": round(sims["opening"], 3), "reach": {k: round(v, 3) for k, v in sims["reach"].items()}}
-    road = {"updated": now.isoformat(timespec="seconds"), "sims": n, **sims["road"]}
+    road = {"updated": now.isoformat(timespec="seconds"), "sims": n, **sims["road"],
+            "seedDist": {**{k: round(v, 4) for k, v in sims["seeds"].items()}, "out": round(1 - sims["bid"], 4)}}
     rpath = os.path.join(os.path.dirname(OUT_FILE), "road.json")
     with open(rpath, "w") as f:
         json.dump(road, f, separators=(",", ":"))

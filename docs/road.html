@@ -231,7 +231,18 @@
       ff.append(RD.el('b', null, 'Detroit, Final Four'), RD.el('span'), RD.el('span', 'rd-ov-p', RD.pct(d.cities.Detroit.p)));
       ff.addEventListener('click', () => dash.setParams({ city: 'Detroit' }));
       box.appendChild(ff);
-      el.replaceChildren(head, box, RD.el('p', 'rd-city-txt', 'Tap a city for the seed lines that send Nebraska there and who else holds it.'));
+      // Nebraska's seed odds across all simulations (not tied to any city)
+      const sd = d.seedDist || {};
+      const lines = Object.entries(sd).filter(([k, v]) => k !== 'out' && v >= 0.01).sort((a, b) => +a[0] - +b[0]);
+      const smax = Math.max(...lines.map(([, v]) => v), 0.01);
+      const seeds = RD.el('div', 'rd-city-seeds');
+      seeds.append(RD.el('span', 'rd-kicker', 'Nebraska\u2019s seed odds, all simulations'));
+      lines.forEach(([l, v]) => {
+        const row = RD.el('div', 'rd-bar-row'); row.append(RD.el('b', null, l));
+        const bar = RD.el('span', 'rd-bar'); const f = RD.el('i'); f.style.width = `${(v / smax) * 100}%`; bar.appendChild(f);
+        row.append(bar, RD.el('span', null, RD.pct(v))); seeds.appendChild(row);
+      });
+      el.replaceChildren(head, box, seeds, RD.el('p', 'rd-city-txt', 'Tap a city to see which seed lines send Nebraska there and who else holds it.'));
       return;
     }
     const kids = [];
@@ -247,7 +258,7 @@
     } else {
       if (c.kind === 'region') kids.push(RD.el('p', 'rd-city-txt', `Placed in this region ${RD.pct(c.p)} of the time; actually plays here, by reaching the Sweet 16, ${RD.pct(c.sweet16)}.`));
       if (c.seeds && c.n) {
-        const box = RD.el('div', 'rd-city-seeds'); box.append(RD.el('span', 'rd-kicker', 'Seed when Nebraska lands here'));
+        const box = RD.el('div', 'rd-city-seeds'); box.append(RD.el('span', 'rd-kicker', `Nebraska\u2019s seed in the simulations where it plays in ${name}`));
         const max = Math.max(...Object.values(c.seeds));
         Object.entries(c.seeds).filter(([, v]) => v >= 0.01).forEach(([l, v]) => {
           const row = RD.el('div', 'rd-bar-row'); row.append(RD.el('b', null, l));
