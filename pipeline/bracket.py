@@ -25,7 +25,7 @@ from collections import Counter, defaultdict
 import numpy as np
 
 SIMS = 8000
-MISMATCH_POINTS, MISMATCH_FLOOR = 12.0, 0.35   # kept in step with team.py
+MISMATCH_POINTS, MISMATCH_FLOOR = 12.0, 1.0   # 1.0 = no discount for lopsided games, like the rating itself
 FIELD, AUTOS = 76, 32
 BUBBLE_RANK = 50          # roughly the last at-large team in a 76-team field
 TOP25 = 25

@@ -185,6 +185,10 @@ b.dash-skeleton, span.dash-skeleton { display: inline-block; vertical-align: mid
 .prose p, .prose li { color: var(--graphite); }
 .prose li { margin: 4px 0; }
 .prose b { color: var(--ink); }
+.m-table { border-collapse: collapse; width: 100%; max-width: 440px; margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+.m-table th, .m-table td { padding: 6px 0 6px 12px; text-align: right; border-bottom: 1px solid var(--line, #e3e6ea); font-size: 15px; }
+.m-table th { font-weight: 620; }
+.m-table th:first-child, .m-table td:first-child { text-align: left; padding-left: 0; }
 .notes-list { font-size: 14px; }
 
 /* ---------- Analysis pages (Shot quality, Win probability) ---------- */
