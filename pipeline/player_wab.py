@@ -3,6 +3,8 @@
 1. Box-score value. Each player's stats per 100 possessions, times learned weights (player_weights.json). The weights
    start from a plain scoring-friendly formula and were adjusted on three kinds of evidence: how lineups did with him on
    the floor, how teams did when a regular missed a game, and how teams did the next season with the players they had.
+   His role counts too: minutes in the games he plays. Without it, bench players came out far too well: swapping one in
+   for a starter costs a lineup about 6 points per 100 possessions, and box scores alone explain only a third of that.
 2. Team fit. A constant is added to every player on a team so that together they match how the team has really played,
    adjusted for opponent and site. That credits the defense a box score can't see, split evenly.
 3. Bubble player. Subtract the average player on a bubble team (the same team the site's WAB uses).
@@ -69,9 +71,12 @@ def build(records, teams, ratings, wab, bubble, zone, sigma, home_edge, non_di, 
     lg = T.sum(0) / P.sum()
     rate = (T + lg * shrink) / (P[:, None] + shrink) * 100 - lg * 100
     part = rate * beta                         # points per 100 by stat, against an average Division I player
-    own = part.sum(1)
+    # role: how much he plays when he plays. Coaches see what box scores miss, and lineups and missed games bear them out.
+    seen = np.bincount(pid, np.array([x[4] for x in rows]), n)
+    role = P / (seen + tempo) * 10 * W["role"]; role -= (P @ role) / P.sum()
+    own = part.sum(1) + role
     # how steady is it from game to game
-    dev = (C @ beta) * 100 - gp * (own + (lg @ beta) * 100)[pid]
+    dev = (C @ beta) * 100 - gp * (part.sum(1) + (lg @ beta) * 100)[pid]
     samp = np.sqrt(np.bincount(pid, dev ** 2, n)) / (P + shrink)
     off_ix = np.array([s in OFFENSE for s in STATS])
     of = {t: i for i, t in enumerate(tg)}; tm = np.array([of[k[0]] for k in ks]); nt = len(of)
@@ -86,7 +91,7 @@ def build(records, teams, ratings, wab, bubble, zone, sigma, home_edge, non_di, 
         scored[i] = np.mean([g["us"] / g["poss"] * 100 - avg_ppp * 100 + (opp_rating(g["op"]) - g["adj"]) / g["poss"] * 50 for g in G])
     per100 = perf / tempo_t * 100
     side = np.clip(scored, per100 / 2 - 15, per100 / 2 + 15)       # offense; defense is the rest
-    o_raw, d_raw = part[:, off_ix].sum(1), part[:, ~off_ix].sum(1)
+    o_raw, d_raw = part[:, off_ix].sum(1) + role / 2, part[:, ~off_ix].sum(1) + role / 2
     o = o_raw - mean(o_raw)[tm] + side[tm] / 5; d = d_raw - mean(d_raw)[tm] + (per100 - side)[tm] / 5
     v = o + d
     bar = np.array([bubble / tempo_t[i] * 100 / 5 for i in range(nt)])
@@ -94,7 +99,6 @@ def build(records, teams, ratings, wab, bubble, zone, sigma, home_edge, non_di, 
     z_off = min(0.7, max(0.3, z_off))
     above = v - bar[tm]; se = np.sqrt(samp ** 2 + UNSEEN ** 2)
     # points to wins, game by game
-    wins, pts, per_game = np.zeros(n), np.zeros(n), {}
     slope = {}
     for t, G in tg.items():
         i = of[t]
@@ -102,7 +106,7 @@ def build(records, teams, ratings, wab, bubble, zone, sigma, home_edge, non_di, 
             a, b = perf[i] - opp_rating(g["op"]) + g["adj"], bubble - opp_rating(g["op"]) + g["adj"]
             slope[t, k] = (_phi(a / sigma) - _phi(b / sigma)) / (a - b) if abs(a - b) > 0.2 else math.exp(-(b / sigma) ** 2 / 2) / math.sqrt(2 * math.pi) / sigma
     sl = np.array([slope[x[0], x[2]] for x in rows]); gpts = gp / 100 * above[pid]
-    pts = np.bincount(pid, gpts, n); wins = np.bincount(pid, gpts * sl, n); lever = np.bincount(pid, gp / 100 * sl, n)
+    wins = np.bincount(pid, gpts * sl, n); lever = np.bincount(pid, gp / 100 * sl, n)
     tmin = np.array([sum(5 for g in tg[t] if g["ok"]) for t in of], float)
     sh = np.bincount(pid, share, n) / np.maximum(1, tmin[tm] / 5); games = np.bincount(pid, None, n)
     total = np.bincount(tm, wins, nt)
@@ -119,15 +123,19 @@ def build(records, teams, ratings, wab, bubble, zone, sigma, home_edge, non_di, 
             r["lo"], r["hi"] = round(float(wins[j] - 1.28 * se[j] * lever[j]), 3), round(float(wins[j] + 1.28 * se[j] * lever[j]), 3)
             avg = {g: float(sum((mean(part[:, STATS.index(s)])[tm[j]]) for s in ss)) for g, ss in GROUPS.items()}
             r["parts"] = {g: round(float(sum(part[j, STATS.index(s)] for s in ss)), 2) for g, ss in GROUPS.items()}
+            r["parts"]["Role"] = round(float(role[j]), 2)
             r["teamAvg"] = {g: round(x, 2) for g, x in avg.items()}
             r["fit"] = round(float(v[j] - own[j]), 2)
         return r
+    # a typical starter on a team around the bubble line, for scale
+    five = [j for z in zi for j in sorted(np.where(tm == z)[0], key=lambda j: -sh[j])[:5]]
+    starter = float(np.average(above[five], weights=sh[five])) if five else 0.0
     i = of[team_id]; mine = [j for j in order if tm[j] == i]
     big = [j for j in order if conf_name(ks[j][0]) == "Big Ten"][:25]
     cloud = [[round(float(sh[j]), 3), round(float(above[j]), 1)] for j in order[::-1] if sh[j] >= 0.1][::5]
     out = {"updated": updated, "team": {"wab": round(float(wab[team_id]), 3), "players": round(float(total[i]), 3), "close": round(float(wab[team_id] - total[i]), 3),
                                         "games": len(tg[team_id]), "perf": round(float(perf[i]), 1), "bubble": round(float(bubble), 1)},
-           "bar": round(float(bar[i]), 2), "players": [row(j, True) for j in mine], "nation": [row(j) for j in order[:50]], "bigTen": [row(j) for j in big],
+           "bar": round(float(bar[i]), 2), "bubbleStarter": round(starter, 2), "players": [row(j, True) for j in mine], "nation": [row(j) for j in order[:50]], "bigTen": [row(j) for j in big],
            "counts": {"players": n, "regulars": int(reg.sum()), "above": round(float((above[reg] > 0).mean()), 3)}, "cloud": cloud}
     with open(OUT_FILE, "w") as f:
         json.dump(out, f, separators=(",", ":"))

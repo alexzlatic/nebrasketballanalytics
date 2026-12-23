@@ -9,7 +9,7 @@
 <meta property="og:description" content="Nebraska's wins above bubble split among its players: what each Husker has been worth, why, and how he ranks nationally.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=ad995d1235">
+<link rel="stylesheet" href="assets/site.css?v=f738275eea">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"players": "data/players.json"}, "params": {"p": "", "list": "nation"}};</script>
 <script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "road.html", "label": "March", "key": "road"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
@@ -35,6 +35,7 @@
   <section class="a-card" id="split" data-chapter="Who earned it" aria-labelledby="pv-split-title">
     <h2 id="pv-split-title">Who earned it</h2>
     <p class="a-sub">Start at zero, a bubble team made of bubble players. Each Husker moves the total by what he's added. Tap a name to see why.</p>
+    <div class="pv-key"><span><i></i>Clearly above or below a bubble player</span><span><i class="unsure"></i>Too close to call</span></div>
     <div class="pv-rows" data-draw="pvRows"></div>
   </section>
 
@@ -55,6 +56,7 @@
   <section class="pv-notes" id="notes" data-chapter="Reading it">
     <h2>Reading it</h2>
     <p>The bar is high. An average player on a bubble team is better than about <span data-draw="pvBar">80</span>% of Division I regulars, so a number near zero is a solid high-major player, not a bad one.</p>
+    <p>Zero is the average of a bubble team's whole rotation. Its typical starter rates about <span data-draw="pvStart">+1.5</span> per 100 possessions, the dotted line on the chart. A bench player just above zero wouldn't start for most tournament teams.</p>
     <p>A few months of games is a small sample. The range on each player shows where his true value probably sits, and box scores still miss some defense. <a href="about.html#player-wab">How it's calculated</a></p>
   </section>
 </div>
@@ -67,7 +69,7 @@
     reduce: () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     last: (n) => n.replace(/ (Jr\.|Sr\.|II|III|IV)$/, '').split(' ').slice(1).join(' ') || n,
     // Players who have barely moved the total share one row at the end.
-    split: (d) => { const main = d.players.filter((p) => Math.abs(p.wab) >= 0.005 || p.share >= 0.1); return { main, rest: d.players.filter((p) => !main.includes(p)) }; },
+    split: (d) => { const main = d.players.filter((p) => p.share >= 0.1); return { main, rest: d.players.filter((p) => !main.includes(p)) }; },
     seen: false,
   };
 
@@ -85,7 +87,7 @@
     const { main, rest } = PV.split(d); const sum = (a) => a.reduce((s, p) => s + p.wab, 0);
     const open = dash.params().p || null;
     const rows = main.map((p) => ({ key: p.id, p, name: p.name, v: p.wab }));
-    if (rest.length) rows.push({ key: 'rest', name: `${rest.length} others`, sub: 'under 5 minutes a game', v: sum(rest) });
+    if (rest.length) rows.push({ key: 'rest', name: rest.length === 1 ? '1 other' : `${rest.length} others`, sub: 'under 5 minutes a game', v: sum(rest) });
     rows.push({ key: 'close', name: 'Close games', sub: 'results beyond how they played', v: d.team.close });
     let run = 0; rows.forEach((r) => { r.a = run; run += r.v; r.b = run; });
     const lo = Math.min(0, ...rows.map((r) => r.b)), hi = Math.max(d.team.wab, ...rows.map((r) => r.b));
@@ -94,7 +96,7 @@
     el.replaceChildren();
     const track = (r, i) => {
       const t = PV.el('span', 'pv-track'); const z = PV.el('i', 'pv-zero'); z.style.left = `${x(0)}%`; t.appendChild(z);
-      const b = PV.el('i', 'pv-bar' + (r.total ? ' total' : r.v < 0 ? ' neg' : r.key === 'close' ? ' close' : ''));
+      const b = PV.el('i', 'pv-bar' + (r.total ? ' total' : r.v < 0 ? ' neg' : r.key === 'close' ? ' close' : '') + (r.p && r.p.lo < 0 && r.p.hi > 0 ? ' unsure' : ''));
       const l = x(Math.min(r.a, r.b)), w = Math.max(0.5, x(Math.max(r.a, r.b)) - l); b.style.left = `${l}%`; b.style.width = `${w}%`;
       if (animate) { b.style.transformOrigin = r.v < 0 ? 'right' : 'left'; b.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: i * 70, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' }); }
       t.appendChild(b); return t;
@@ -130,7 +132,7 @@
       const w = Math.min(50, Math.abs(q.v) / m * 50); b.style.width = `${w}%`; b.style.left = q.v < 0 ? `${50 - w}%` : '50%'; t.appendChild(b);
       r.append(PV.el('span', null, q.k), t, PV.el('span', 'pv-pv', PV.sg(q.v, 1))); why.appendChild(r);
     });
-    why.appendChild(PV.el('p', 'pv-fine', 'Each skill is compared with an average Division I player. "Team play" is what Nebraska does beyond its box scores, such as team defense and tougher opponents, shared equally.'));
+    why.appendChild(PV.el('p', 'pv-fine', 'Each skill is compared with an average Division I player. "Team play" is what Nebraska does beyond its box scores, such as team defense and tougher opponents, shared equally. "Role" is what his minutes say about him that box scores miss.'));
     box.append(facts, why); return box;
   };
 
@@ -152,6 +154,7 @@
       svg.append('g').selectAll('circle').data(d.cloud.filter((c) => c[1] > -8.8 && c[1] < yHi && c[0] < 0.98)).join('circle').attr('cx', (c) => x(c[0])).attr('cy', (c) => y(c[1])).attr('r', small ? 1.8 : 2.2).attr('fill', '#cfd5dc').attr('opacity', 0.75);
       svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', '#000').attr('stroke-width', 1.2);
       svg.append('text').attr('class', 'pv-line-lab').attr('x', W - m.r).attr('y', y(0) + 15).attr('text-anchor', 'end').text('Bubble player');
+      if (d.bubbleStarter > 0.6) svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(d.bubbleStarter)).attr('y2', y(d.bubbleStarter)).attr('stroke', '#000').attr('stroke-opacity', 0.45).attr('stroke-dasharray', '2 4');
       // Curves of equal value for a Husker with this schedule.
       const k = d3.sum(us, (p) => p.wab * p.rate * p.share) / d3.sum(us, (p) => (p.rate * p.share) ** 2);
       [0.25, 0.5, 1].forEach((w) => {
@@ -169,7 +172,7 @@
         const t = svg.append('text').attr('class', 'pv-lab').style('font-size', `${fs}px`).text(PV.last(q.p.name)); const w = t.node().getComputedTextLength() + 2;
         const spots = [[0, -11, 'middle'], [10, 4, 'start'], [-10, 4, 'end'], [0, 21, 'middle'], [9, -8, 'start'], [-9, -8, 'end'], [9, 17, 'start'], [-9, 17, 'end'], [0, -25, 'middle'], [0, 35, 'middle'], [14, 28, 'start'], [-14, 28, 'end'], [14, -22, 'start'], [-14, -22, 'end'], [0, 48, 'middle'], [-20, 40, 'end'], [20, 42, 'start'], [0, -38, 'middle'], [-26, 24, 'end'], [0, 62, 'middle']];
         const boxOf = ([dx, dy, a]) => { const L = q.x + dx - (a === 'middle' ? w / 2 : a === 'end' ? w : 0); return [L, q.y + dy - fs + 2, L + w, q.y + dy + 3]; };
-        const ok = spots.find((sp) => { const b = boxOf(sp); return b[0] > m.l && b[2] < W - 2 && b[3] < H - m.b && !hit(b); });
+        const ok = spots.find((sp) => { const b = boxOf(sp); return b[0] > m.l - 12 && b[2] < W - 2 && b[3] < H - m.b && !hit(b); });
         if (!ok) { t.remove(); return; }
         taken.push(boxOf(ok)); if (Math.abs(ok[1]) > 26) svg.insert('line', '.pv-lab').attr('x1', q.x).attr('y1', q.y + Math.sign(ok[1]) * 7).attr('x2', q.x + ok[0] * 0.8).attr('y2', q.y + ok[1] - (ok[1] > 0 ? fs : -4)).attr('stroke', '#8a919c').attr('stroke-width', 1); t.attr('x', q.x + ok[0]).attr('y', q.y + ok[1]).attr('text-anchor', ok[2]);
       });
@@ -177,6 +180,7 @@
   });
 
   dash.draw('pvBar', (el) => { const d = PV.d(); if (d) el.textContent = Math.round((1 - d.counts.above) * 100); });
+  dash.draw('pvStart', (el) => { const d = PV.d(); if (d) el.textContent = PV.sg(d.bubbleStarter, 1); });
   PV.LISTS = [['nation', 'Nation'], ['bigTen', 'Big Ten']];
   dash.draw('pvToggle', (el) => {
     const cur = dash.params().list; el.replaceChildren();

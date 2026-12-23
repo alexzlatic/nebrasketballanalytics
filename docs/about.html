@@ -9,7 +9,7 @@
 <meta property="og:description" content="How the Nebrasketball Analytics numbers are built.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23d00000'/%3E%3Cpath d='M50 4v92M4 50h92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64' stroke='%23fff' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/site.css?v=ad995d1235">
+<link rel="stylesheet" href="assets/site.css?v=f738275eea">
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script>window.SITE = {"data": {"meta": "data/meta.json"}, "params": {}};</script>
 <script>window.SECTIONS = [{"href": "index.html", "label": "Home", "key": "home"}, {"href": "team.html", "label": "Team", "key": "team"}, {"href": "road.html", "label": "March", "key": "road"}, {"href": "onoff.html", "label": "Lineups", "key": "lineups"}, {"href": "shots.html", "label": "Shots", "key": "shots"}, {"href": "quality.html", "label": "Quality", "key": "quality"}, {"href": "winprob.html", "label": "Win %", "key": "win"}, {"href": "about.html", "label": "Method", "key": "method"}];</script>
@@ -84,6 +84,7 @@
   <h2 id="player-wab">Player WAB</h2>
   <p>Player WAB splits a team's wins above bubble among its players. Zero is an average player on a bubble team, so a team of those players would add up to zero, just like the bubble team in WAB.</p>
   <p><b>What counts.</b> Each player's scoring, missed shots, passing, turnovers, rebounds, steals, blocks and fouls are measured per 100 possessions and weighted by how much each one helps a team win. High-volume scorers get credit for creating shots, not only for efficiency. Small samples are pulled toward average.</p>
+  <p><b>His role counts too,</b> meaning his minutes in the games he plays. Swapping a bench player in for a starter costs a lineup about 6 points per 100 possessions, and box scores alone explain only about a third of that. Bench players may still come out slightly generous.</p>
   <p><b>Where the weights come from.</b> They were learned from three kinds of evidence at once: how five-man lineups did in 2025-26 and 2026-27, how teams did when a regular missed a game over ten seasons, and how teams did a year later with the players they had. On seasons left out of the learning, they beat a standard scoring-based formula on all three.</p>
   <p><b>From points to wins.</b> Every player on a team gets the same adjustment so that together they match how the team has played against its schedule. That's how defense outside the box score gets credited. The bubble player is subtracted, and points become wins game by game: a point is worth more against an opponent the team could lose to. Whatever separates the players' total from the team's WAB is shown as "close games." For a good team that gap is usually within about one win.</p>
   <p><b>What was left out.</b> On/off numbers added almost nothing once the box score was counted, even after adjusting for teammates and opponents, so they aren't used. Each player's range covers game-to-game noise and what box scores typically miss.</p>
