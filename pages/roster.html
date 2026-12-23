@@ -1,0 +1,42 @@
+<div class="a-wrap ro">
+  <section id="top">
+    <h1 class="a-title">Players</h1>
+    <p class="rd-lede">Every Husker's season. Tap a name for his full profile.</p>
+  </section>
+  <section class="a-card" id="stats" aria-labelledby="ro-title">
+    <div class="rd-head">
+      <h2 id="ro-title">Season stats</h2>
+      <div class="pv-toggle" role="group" aria-label="Which stats" id="ro-views"></div>
+    </div>
+    <div class="a-table-wrap"><table class="ro-table" data-draw="roTable"></table></div>
+    <p class="pv-fine" id="ro-note"></p>
+  </section>
+</div>
+
+<script>
+  (() => {
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    const f1 = (v) => (v == null ? '–' : v.toFixed(1)), sg = (v, n) => { if (v == null) return '–'; const s = Math.abs(v).toFixed(n); return +s === 0 ? s : (v > 0 ? '+' : '−') + s; };
+    const st = (k) => (p) => p.stats[k];
+    const VIEWS = {
+      Basic: { cols: [['G', (p) => p.g, String], ['Min', (p) => p.tot.min / p.g, f1], ['Pts', st('ppg'), f1], ['Reb', st('rpg'), f1], ['Ast', st('apg'), f1], ['Stl', st('spg'), f1], ['Blk', st('bpg'), f1]], sort: 'Pts', note: 'Per game.' },
+      Shooting: { cols: [['FG%', st('fgp'), f1], ['3P%', st('tpp'), f1], ['FT%', st('ftp'), f1], ['eFG%', st('efg'), f1], ['TS%', st('ts'), f1], ['Over exp.', (p) => (p.look ? p.look.above : null), (v) => sg(v, 1)]], sort: 'TS%', note: 'TS% is true shooting, which counts threes and free throws. "Over exp." is points scored from the field beyond what an average shooter would get on the same shots.' },
+      Advanced: { cols: [['Usg%', st('usg'), f1], ['ORtg', st('ortg'), (v) => (v == null ? '–' : v.toFixed(0))], ['Ast%', st('astr'), f1], ['TO%', st('tov'), f1], ['Reb%', (p) => (p.stats.orbr == null ? null : (p.stats.orbr + p.stats.drbr) / 2), f1], ['Net on', (p) => (p.floor && p.floor.onO != null && p.floor.onD != null ? (p.floor.onO - p.floor.onD) * 100 : null), (v) => sg(v, 0)], ['WAB', (p) => (p.wab ? p.wab.wab : null), (v) => sg(v, 2)]], sort: 'WAB', note: '"Net on" is Nebraska\'s margin per 100 possessions with him on the floor. WAB is Player WAB, his share of the team\'s wins above bubble.' },
+    };
+    let view = 'Basic', sort = 'Pts', dir = -1;
+    const views = document.getElementById('ro-views');
+    const paint = () => {
+      const x = dash.data('profiles'); if (x.status !== 'ok' || !x.meta) return;
+      const V = VIEWS[view], table = document.querySelector('.ro-table'); document.getElementById('ro-note').textContent = V.note;
+      views.replaceChildren(...Object.keys(VIEWS).map((k) => { const b = el('button', k === view ? 'is-on' : '', k); b.type = 'button'; b.setAttribute('aria-pressed', k === view); b.onclick = () => { view = k; sort = VIEWS[k].sort; dir = -1; paint(); }; return b; }));
+      const col = V.cols.find((c) => c[0] === sort) || V.cols[0]; const thin = (p) => p.share < 0.1;
+      const rows = x.meta.players.filter((p) => p.g).sort((a, b) => (thin(a) - thin(b)) || (() => { const u = col[1](a), w = col[1](b); return u == null ? 1 : w == null ? -1 : (u - w) * dir; })());
+      const h = el('thead'), hr = el('tr'); const p0 = el('th', 'l', 'Player'); p0.scope = 'col'; hr.appendChild(p0);
+      V.cols.forEach(([k]) => { const th = el('th', k === sort ? 'on' : ''); th.scope = 'col'; if (k === sort) th.setAttribute('aria-sort', dir < 0 ? 'descending' : 'ascending'); const b = el('button', null, k); b.type = 'button'; b.onclick = () => { if (sort === k) dir = -dir; else { sort = k; dir = -1; } paint(); }; th.appendChild(b); hr.appendChild(th); });
+      h.appendChild(hr); const b = el('tbody');
+      rows.forEach((p) => { const tr = el('tr', thin(p) ? 'thin' : ''); const th = el('th', 'l'); th.scope = 'row'; const a = el('a', 'ro-name'); a.href = `player.html#${p.slug}`; const nm = el('span'); const [f, ...r] = p.name.split(' '); nm.append(el('span', 'ro-first', `${f} `), r.join(' ')); a.setAttribute('aria-label', p.name); a.append(el('span', 'ro-num', p.num), nm); th.appendChild(a); tr.appendChild(th); V.cols.forEach(([k, g, f]) => tr.appendChild(el('td', k === sort ? 'on' : '', f(g(p))))); b.appendChild(tr); });
+      table.replaceChildren(h, b);
+    };
+    dash.draw('roTable', paint);
+  })();
+</script>

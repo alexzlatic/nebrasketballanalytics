@@ -373,10 +373,10 @@
         const col = box().querySelector(`.hm-cards[data-side="${side}"]`);
         col.replaceChildren();
         ls.filter((l) => l.side === side).sort((a, b) => (b.shot ? b.shot.Y : 0) - (a.shot ? a.shot.Y : 0)).forEach((l) => {
-          const a = HM.el('a', 'hm-pc'); a.href = 'quality.html' + HM.hash({ player: l.player });
+          const a = HM.el('a', 'hm-pc'); a.href = `player.html#${l.player.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-')}`;
           const top = HM.el('span', 'hm-pc-top'); top.append(HM.el('b', 'hm-pc-num', l.text), HM.el('span', 'hm-pc-lab', l.label));
           a.append(top, HM.el('b', 'hm-pc-name', l.player), HM.el('span', 'hm-pc-cap', l.caption), HM.el('span', 'hm-pc-sub', l.sub));
-          a.setAttribute('aria-label', `${l.player}, ${l.label} ${l.text}. ${l.caption}. Open his shot profile.`);
+          a.setAttribute('aria-label', `${l.player}, ${l.label} ${l.text}. ${l.caption}. Open his profile.`);
           a.addEventListener('pointerenter', () => hi(l.key, true)); a.addEventListener('pointerleave', () => hi(l.key, false));
           a.addEventListener('focus', () => hi(l.key, true)); a.addEventListener('blur', () => hi(l.key, false));
           col.appendChild(a);

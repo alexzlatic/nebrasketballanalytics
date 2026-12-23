@@ -1,0 +1,162 @@
+<div class="a-wrap pf">
+  <nav class="pf-pick" aria-label="Choose a player" data-draw="pfPick"></nav>
+
+  <section class="pf-hero" id="top" data-draw="pfHero"></section>
+
+  <section class="a-card" id="ranks" aria-labelledby="pf-ranks-t">
+    <h2 id="pf-ranks-t">How he ranks nationally</h2>
+    <div data-draw="pfRanks"></div>
+    <details class="pf-def"><summary>What these mean</summary><dl>
+      <div><dt>Percentile</dt><dd>The share of Division I regulars he's better than. A regular plays at least 40% of his team's minutes.</dd></div>
+      <div><dt>Impact</dt><dd>Points per 100 possessions better than an average player on a bubble team, from <a href="players.html">Player WAB</a>.</dd></div>
+      <div><dt>True shooting</dt><dd>Scoring efficiency with threes and free throws counted at full value.</dd></div>
+      <div><dt>Offensive rating</dt><dd>Points he produces per 100 possessions he uses.</dd></div>
+      <div><dt>Usage</dt><dd>Share of the team's possessions he finishes with a shot, free throws or a turnover while playing.</dd></div>
+      <div><dt>Assist rate</dt><dd>Share of teammates' baskets he assisted while playing.</dd></div>
+      <div><dt>Turnover rate</dt><dd>Turnovers per 100 possessions he uses. A high percentile means he takes care of the ball.</dd></div>
+      <div><dt>Rebound, steal and block rates</dt><dd>Share of the available rebounds, opponent possessions and opponent two-point shots he gets while playing.</dd></div>
+    </dl></details>
+  </section>
+
+  <section class="a-card" id="shots" aria-labelledby="pf-shots-t">
+    <h2 id="pf-shots-t">Where he shoots</h2>
+    <div class="pf-shots" data-draw="pfShots"></div>
+  </section>
+
+  <div class="pf-two">
+    <section class="a-card" id="floor" aria-labelledby="pf-floor-t"><h2 id="pf-floor-t">With him on the floor</h2><div data-draw="pfFloor"></div></section>
+    <section class="a-card" id="links" aria-labelledby="pf-links-t"><h2 id="pf-links-t">Passing connections</h2><div data-draw="pfLinks"></div></section>
+  </div>
+
+  <section class="a-card" id="season" aria-labelledby="pf-season-t">
+    <div class="rd-head"><h2 id="pf-season-t">Season stats</h2><div class="pv-toggle" role="group" aria-label="Per game, totals or per 40 minutes" id="pf-modes"></div></div>
+    <div data-draw="pfSeason"></div>
+  </section>
+
+  <section class="a-card" id="log" aria-labelledby="pf-log-t">
+    <h2 id="pf-log-t">Game by game</h2>
+    <div data-draw="pfLog"></div>
+  </section>
+</div>
+
+<script>
+  window.PF = (() => {
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    const data = () => { const x = dash.data('profiles'); return x.status === 'ok' && x.meta ? x.meta : null; };
+    // The address ends in the player's name, like player.html#braden-frager.
+    const cur = () => { const d = data(); if (!d) return null; const h = decodeURIComponent(location.hash.slice(1)); return d.players.find((p) => p.slug === h) || d.players[0]; };
+    const sg = (v, n = 1) => { const s = Math.abs(v).toFixed(n); return +s === 0 ? s : (v > 0 ? '+' : '−') + s; };
+    const f1 = (v) => (v == null ? '–' : v.toFixed(1));
+    const last = (n) => n.split(' ').slice(1).join(' ') || n;
+    const ord = (n) => { const t = n % 100; return n + (t > 10 && t < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'); };
+    const empty = (e, t) => e.replaceChildren(el('p', 'pf-empty', t));
+    const more = (href, t) => { const a = el('a', 'pf-more', t); a.href = href; return a; };
+    const hash = (o) => '#' + encodeURIComponent(JSON.stringify(o));
+    return { el, data, cur, sg, f1, last, ord, empty, more, hash };
+  })();
+
+  dash.draw('pfPick', (box) => {
+    const d = PF.data(), c = PF.cur(); if (!d) return; const x = box.scrollLeft, first = !box.children.length;
+    box.replaceChildren(...d.players.map((p) => { const a = PF.el('a', p === c ? 'is-on' : ''); a.href = `#${p.slug}`; if (p === c) a.setAttribute('aria-current', 'page'); a.append(PF.el('b', null, p.num), PF.el('span', null, PF.last(p.name))); return a; }));
+    box.scrollLeft = x; const on = box.querySelector('.is-on'); if (on) box.scrollTo({ left: on.offsetLeft - box.clientWidth / 2 + on.clientWidth / 2, behavior: first ? 'auto' : 'smooth' });
+  });
+
+  dash.draw('pfHero', (box) => {
+    const d = PF.data(), p = PF.cur(); if (!d) return; document.title = `${p.name} · Nebrasketball Analytics`;
+    const id = PF.el('div', 'pf-id'); const n = PF.el('div', 'pf-num', p.num); n.setAttribute('aria-hidden', 'true');
+    const t = PF.el('div', 'pf-name'); t.append(PF.el('h1', null, p.name), PF.el('p', null, [p.pos, p.ht, p.cls].filter(Boolean).join(', ')), PF.el('p', null, p.home)); id.append(n, t);
+    const kids = [id];
+    if (p.g) {
+      const top = PF.el('dl', 'pf-top'); const s = p.stats; const add = (k, v, sub) => { const g = PF.el('div'); g.append(PF.el('dt', null, k), PF.el('dd', null, v), PF.el('dd', 'pf-sub', sub)); top.appendChild(g); };
+      add('Points', PF.f1(s.ppg), s.ts == null ? 'a game' : `${PF.f1(s.ts)}% true shooting`); add('Rebounds', PF.f1(s.rpg), 'a game'); add('Assists', PF.f1(s.apg), `${PF.f1(s.tpg)} turnovers`);
+      add('Minutes', PF.f1(p.tot.min / p.g), `${p.g} games, ${p.gs} starts`); if (p.wab) add('Player WAB', PF.sg(p.wab.wab, 2), p.share < 0.1 ? 'too few minutes to rank' : `#${p.wab.rank.toLocaleString('en-US')} in the country`);
+      kids.push(top);
+      const names = { impact: 'overall impact', ts: 'true shooting', ppg: 'scoring', tpp: 'three-point shooting', astr: 'assist rate', tov: 'taking care of the ball', orbr: 'offensive rebounding', drbr: 'defensive rebounding', stlr: 'steals', blkr: 'blocks', usg: 'usage' };
+      const best = Object.entries(p.pct || {}).filter(([k, v]) => names[k] && v >= 70).sort((a, b) => b[1] - a[1]).slice(0, 3);
+      if (best.length) { const q = best.map(([k, v]) => `${PF.ord(v)} percentile in ${names[k]}`); const txt = q.length === 1 ? q[0] : q.length === 2 ? q.join(' and ') : `${q[0]}, ${q[1]} and ${q[2]}`; kids.push(PF.el('p', 'pf-line', `Best marks among the country's ${d.pool.toLocaleString('en-US')} regulars: ${txt}.`)); }
+      else if (p.share < 0.1) kids.push(PF.el('p', 'pf-line', `He's played ${p.tot.min} minutes, too few to rank him nationally.`));
+    } else kids.push(PF.el('p', 'pf-line', "He hasn't played this season."));
+    box.replaceChildren(...kids);
+  });
+
+  PF.RANKS = [['Overall', [['impact', 'Impact', (v) => PF.sg(v)]]],
+    ['Scoring', [['ppg', 'Points a game', PF.f1], ['ts', 'True shooting', (v) => PF.f1(v) + '%'], ['tpp', 'Three-point', (v) => PF.f1(v) + '%'], ['ortg', 'Offensive rating', (v) => v.toFixed(0)], ['usg', 'Usage', (v) => PF.f1(v) + '%']]],
+    ['Playmaking', [['astr', 'Assist rate', (v) => PF.f1(v) + '%'], ['tov', 'Turnover rate', (v) => PF.f1(v) + '%']]],
+    ['Rebounding', [['orbr', 'Offensive', (v) => PF.f1(v) + '%'], ['drbr', 'Defensive', (v) => PF.f1(v) + '%']]],
+    ['Defense', [['stlr', 'Steal rate', (v) => PF.f1(v) + '%'], ['blkr', 'Block rate', (v) => PF.f1(v) + '%']]]];
+  dash.draw('pfRanks', (box) => {
+    const p = PF.cur(); if (!p) return; if (!p.pct) { PF.empty(box, 'Not enough minutes to rank yet.'); return; }
+    const wrap = PF.el('div', 'pf-ranks');
+    PF.RANKS.forEach(([g, rows]) => {
+      const s = PF.el('div', 'pf-group'); s.appendChild(PF.el('h3', null, g));
+      rows.forEach(([k, label, f]) => {
+        const v = k === 'impact' ? p.wab && p.wab.rate : p.stats[k]; if (v == null) return; const q = p.pct[k];
+        const r = PF.el('div', 'pf-rank'); const t = PF.el('span', 'pf-lane');
+        if (q != null) { const b = PF.el('i', q >= 67 ? 'hi' : q <= 33 ? 'lo' : '', q); b.style.left = `${q}%`; t.appendChild(b); t.setAttribute('role', 'img'); t.setAttribute('aria-label', `${PF.ord(q)} percentile`); } else t.appendChild(PF.el('em', null, 'too few attempts to rank'));
+        r.append(PF.el('span', 'pf-rl', label), PF.el('span', 'pf-rv', f(v)), t); s.appendChild(r);
+      }); wrap.appendChild(s);
+    });
+    box.replaceChildren(wrap);
+  });
+
+  dash.draw('pfShots', (box) => {
+    const p = PF.cur(), d = PF.data(); if (!p) return; if (!p.shots) { PF.empty(box, 'No shots yet.'); return; }
+    const R = 22.146, CX = 21.65, BASE = -5.25, TOP = 30, cy = Math.sqrt(R * R - CX * CX), W = 500, k = W / 50, H = (TOP - BASE) * k, X = (x) => x * k, Y = (y) => (y - BASE) * k;
+    const arc = (r, a, b, oy = 0) => d3.range(49).map((i) => { const t = a + (b - a) * i / 48; return [25 + r * Math.cos(t), r * Math.sin(t) + oy]; }); const ln = d3.line().x((q) => X(q[0])).y((q) => Y(q[1]));
+    const c = PF.el('div', 'pf-court'); const svg = d3.select(c).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', `${p.name}'s ${p.look.n} shots on a half court; the zone list has the numbers`);
+    const g = svg.append('g').attr('class', 'pf-lines'); const a0 = Math.atan2(cy, CX);
+    g.append('rect').attr('x', 0.5).attr('y', 0.5).attr('width', W - 1).attr('height', H - 1); g.append('path').attr('d', ln([[25 - CX, BASE], ...arc(R, Math.PI - a0, a0), [25 + CX, BASE]]));
+    g.append('rect').attr('x', X(19)).attr('y', Y(BASE)).attr('width', 12 * k).attr('height', (13.75 - BASE) * k); g.append('path').attr('d', ln(arc(6, 0, Math.PI, 13.75))); g.append('path').attr('d', ln(arc(4, 0, Math.PI))); g.append('line').attr('x1', X(22)).attr('x2', X(28)).attr('y1', Y(-1.25)).attr('y2', Y(-1.25)); g.append('circle').attr('cx', X(25)).attr('cy', Y(0)).attr('r', 0.75 * k);
+    const pts = p.shots.filter((s) => s[1] <= TOP - 0.5); const dots = svg.append('g');
+    dots.selectAll('circle.m').data(pts.filter((s) => !s[2])).join('circle').attr('cx', (s) => X(s[0])).attr('cy', (s) => Y(s[1])).attr('r', 4.6).attr('fill', 'none').attr('stroke', '#8a919c').attr('stroke-width', 1.5);
+    dots.selectAll('circle.k').data(pts.filter((s) => s[2])).join('circle').attr('cx', (s) => X(s[0])).attr('cy', (s) => Y(s[1])).attr('r', 5).attr('fill', '#d00000').attr('fill-opacity', 0.82);
+    const key = PF.el('div', 'pf-key'); const kk = (cl, t) => { const s = PF.el('span'); s.append(PF.el('i', cl), document.createTextNode(t)); return s; }; key.append(kk('made', 'Made'), kk('miss', 'Missed')); c.appendChild(key);
+    const side = PF.el('div', 'pf-zones'); const L = p.look, up = L.above >= 0;
+    side.appendChild(PF.el('p', 'pf-say', L.n < 20 ? `${L.n} shots so far, too few to judge his shooting.` : Math.abs(L.above) < 3 ? `He scores about what his shots are worth: ${L.a.toFixed(2)} points a shot.` : `He scores ${L.a.toFixed(2)} points a shot on looks worth ${L.x.toFixed(2)}. That's ${Math.abs(L.above).toFixed(0)} points ${up ? 'more' : 'fewer'} than an average shooter would have.`));
+    const tb = PF.el('table', 'pf-zt'); const hr = PF.el('tr'); [['Zone', 'l'], ['Made', ''], ['Pts/shot', ''], ['Expected', '']].forEach(([t, cl]) => { const th = PF.el('th', cl, t); th.scope = 'col'; hr.appendChild(th); }); const h = PF.el('thead'); h.appendChild(hr); const b = PF.el('tbody');
+    d.zones.filter((z) => p.zones[z]).forEach((z) => { const [m, n, pt, x] = p.zones[z]; const tr = PF.el('tr'); const th = PF.el('th', 'l', z); th.scope = 'row'; tr.append(th, PF.el('td', null, `${m} of ${n}`), PF.el('td', 'b', (pt / n).toFixed(2)), PF.el('td', null, (x / n).toFixed(2))); b.appendChild(tr); });
+    tb.append(h, b); side.append(tb, PF.el('p', 'pv-fine', `${Math.round(L.assisted * 100)}% of his baskets were assisted. Free throws aren't included.`), PF.more('shots.html' + PF.hash({ shooter: p.name }), 'Open in the shot map'));
+    box.replaceChildren(c, side);
+  });
+
+  dash.draw('pfFloor', (box) => {
+    const p = PF.cur(); if (!p) return; const f = p.floor; if (!f || f.onO == null || f.onD == null || f.offO == null) { PF.empty(box, 'No minutes yet.'); return; }
+    const kids = []; const net = (f.onO - f.onD) * 100, nof = (f.offO - f.offD) * 100;
+    kids.push(PF.el('p', 'pf-say', `Nebraska is ${PF.sg(net, 0)} per 100 possessions with him and ${PF.sg(nof, 0)} without him.`));
+    const max = 150; const pair = (t, on, off, note) => { const g = PF.el('div', 'pf-pair'); g.append(PF.el('h3', null, t), PF.el('span', 'pf-note', note)); [['On', on, 'on'], ['Off', off, '']].forEach(([l, v, c]) => { const r = PF.el('div', 'pf-bar'); const tr = PF.el('span', 'pf-bt'); const i = PF.el('i', c); i.style.width = `${Math.min(100, v * 100 / max * 100)}%`; tr.appendChild(i); r.append(PF.el('span', null, l), tr, PF.el('b', null, (v * 100).toFixed(0))); g.appendChild(r); }); return g; };
+    kids.push(pair('Points scored', f.onO, f.offO, 'per 100 possessions'), pair('Points allowed', f.onD, f.offD, 'lower is better'));
+    const dl = PF.el('dl', 'pf-mini'); const add = (k, v) => { const g = PF.el('div'); g.append(PF.el('dt', null, k), PF.el('dd', null, v)); dl.appendChild(g); }; add('Plus-minus', PF.sg(f.pm, 0)); add('Win probability added', PF.sg(p.wpa, 2)); kids.push(dl);
+    kids.push(PF.el('p', 'pv-fine', 'Teammates and opponents shape these too. Minutes without a starter often come late in blowouts, against other benches.'), PF.more('onoff.html', 'Compare lineups')); box.replaceChildren(...kids);
+  });
+
+  dash.draw('pfLinks', (box) => {
+    const p = PF.cur(), d = PF.data(); if (!p) return; const a = p.feeds || [], b = p.fed || []; if (!a.length && !b.length) { PF.empty(box, 'No assisted baskets yet.'); return; }
+    const max = Math.max(1, ...a.map((q) => q[1]), ...b.map((q) => q[1])); const by = new Map(d.players.map((q) => [q.name, q.slug]));
+    const list = (t, L, none) => { const g = PF.el('div', 'pf-pair'); g.append(PF.el('h3', null, t), PF.el('span', 'pf-note', 'baskets')); if (!L.length) g.appendChild(PF.el('p', 'pf-empty', none)); L.slice(0, 5).forEach(([n, c]) => { const r = PF.el('div', 'pf-bar wide'); const nm = by.has(n) ? PF.el('a', null, PF.last(n)) : PF.el('span', null, PF.last(n)); if (by.has(n)) nm.href = `#${by.get(n)}`; const tr = PF.el('span', 'pf-bt'); const i = PF.el('i', 'on'); i.style.width = `${c / max * 100}%`; tr.appendChild(i); r.append(nm, tr, PF.el('b', null, c)); g.appendChild(r); }); return g; };
+    box.replaceChildren(list('Sets up', a, 'No assists yet.'), list('Set up by', b, 'No assisted baskets yet.'), PF.more('shots.html' + PF.hash({ assister: p.name }), 'See where his assists lead'));
+  });
+
+  PF.mode = 'Per game';
+  PF.season = () => {
+    const box = document.querySelector('[data-draw="pfSeason"]'), bar = document.getElementById('pf-modes'), p = PF.cur(); if (!p) return;
+    bar.replaceChildren(...['Per game', 'Totals', 'Per 40'].map((m) => { const b = PF.el('button', m === PF.mode ? 'is-on' : '', m); b.type = 'button'; b.setAttribute('aria-pressed', m === PF.mode); b.onclick = () => { PF.mode = m; PF.season(); }; return b; }));
+    if (!p.g) { PF.empty(box, "He hasn't played this season."); return; }
+    const t = p.tot, k = PF.mode === 'Totals' ? 1 : PF.mode === 'Per game' ? 1 / p.g : 40 / t.min, f = (v) => (PF.mode === 'Totals' ? String(v) : (v * k).toFixed(1));
+    const pc = (m, a) => (a ? `${(m / a * 100).toFixed(1)}%` : '–'); const S = p.stats, z = (v) => (v == null ? '–' : `${v.toFixed(1)}%`);
+    const sec = (title, items) => { const g = PF.el('div', 'pf-sec'); g.appendChild(PF.el('h3', null, title)); const dl = PF.el('dl'); items.forEach(([a, b, c]) => { const q = PF.el('div'); q.append(PF.el('dt', null, a), PF.el('dd', null, b)); if (c) q.appendChild(PF.el('dd', 'pf-sub', c)); dl.appendChild(q); }); g.appendChild(dl); return g; };
+    box.replaceChildren(
+      sec('Box score', [['Minutes', PF.mode === 'Per 40' ? '40.0' : f(t.min)], ['Points', f(t.pts)], ['Rebounds', f(t.orb + t.drb), `${f(t.orb)} off, ${f(t.drb)} def`], ['Assists', f(t.ast)], ['Steals', f(t.stl)], ['Blocks', f(t.blk)], ['Turnovers', f(t.to)], ['Fouls', f(t.pf)]]),
+      sec('Shooting', [['Field goals', pc(t.fgm, t.fga), `${f(t.fgm)} of ${f(t.fga)}`], ['Threes', pc(t.tpm, t.tpa), `${f(t.tpm)} of ${f(t.tpa)}`], ['Free throws', pc(t.ftm, t.fta), `${f(t.ftm)} of ${f(t.fta)}`], ['Effective FG', z(S.efg), 'threes count 1.5'], ['True shooting', z(S.ts), 'with free throws'], ['Shots from three', z(S.tpr), 'share of his shots'], ['Free throw rate', S.ftr == null ? '–' : S.ftr.toFixed(0), 'per 100 shots'], ['Offensive rating', S.ortg == null ? '–' : S.ortg.toFixed(0), 'per 100 used']]));
+  };
+  dash.draw('pfSeason', PF.season);
+
+  dash.draw('pfLog', (box) => {
+    const p = PF.cur(); if (!p) return; if (!p.log || !p.log.length) { PF.empty(box, 'No games yet.'); return; }
+    const L = p.log, max = Math.max(10, ...L.map((g) => g.pts)); const day = (s) => new Date(s).toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+    const ch = PF.el('div', 'pf-games'); ch.setAttribute('role', 'img'); ch.setAttribute('aria-label', 'Points by game: ' + L.map((g) => `${g.abbr} ${g.pts}`).join(', '));
+    L.forEach((g) => { const c = PF.el('div', 'pf-gm' + (g.us > g.them ? '' : ' loss')); const i = PF.el('i'); i.style.height = `${g.pts / max * 100}%`; const v = PF.el('b', null, g.pts); const s = PF.el('span', 'pf-gt'); s.append(v, i); c.append(s, PF.el('span', null, g.abbr)); ch.appendChild(c); });
+    const w = PF.el('div', 'a-table-wrap'), t = PF.el('table', 'ro-table pf-lt'), h = PF.el('thead'), hr = PF.el('tr'); ['Game', 'Min', 'Pts', 'Reb', 'Ast', 'Stl', 'Blk', 'TO', 'FG', '3P', 'FT', '+/−', 'Wins added'].forEach((x, i) => { const th = PF.el('th', i ? '' : 'l', x); th.scope = 'col'; hr.appendChild(th); }); h.appendChild(hr); const b = PF.el('tbody');
+    L.slice().reverse().forEach((g) => { const tr = PF.el('tr'); const th = PF.el('th', 'l'); th.scope = 'row'; th.append(PF.el('b', null, `${g.site === 'Away' ? 'at' : 'vs'} ${g.abbr}`), PF.el('span', 'pf-gd', `${day(g.d)}, ${g.us > g.them ? 'W' : 'L'} ${g.us}-${g.them}`)); tr.appendChild(th); [g.min, g.pts, g.orb + g.drb, g.ast, g.stl, g.blk, g.to, `${g.fgm}-${g.fga}`, `${g.tpm}-${g.tpa}`, `${g.ftm}-${g.fta}`, g.pm == null ? '–' : PF.sg(g.pm, 0), g.wpa == null ? '–' : PF.sg(g.wpa, 2)].forEach((v, i) => tr.appendChild(PF.el('td', i === 1 ? 'on' : '', v))); b.appendChild(tr); });
+    t.append(h, b); w.appendChild(t); box.replaceChildren(PF.el('p', 'pf-note', 'Points by game'), ch, w);
+  });
+</script>

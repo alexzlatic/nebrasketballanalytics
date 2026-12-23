@@ -358,8 +358,13 @@ def build():
 
     # Player WAB: the team's wins above bubble, player by player
     import player_wab
-    player_wab.build(records, teams, ratings, wab, bubble, ranked[BUBBLE_RANK - 11:BUBBLE_RANK + 10], sigma, h, NON_DI, TEAM_ID,
+    pw, pw_all = player_wab.build(records, teams, ratings, wab, bubble, ranked[BUBBLE_RANK - 11:BUBBLE_RANK + 10], sigma, h, NON_DI, TEAM_ID,
                      lambda t: CONF_NAMES.get(conf_of.get(t), ""), now.isoformat(timespec="seconds"), float(model.avg_pace))
+
+    # Player profiles: box-score stats with national percentiles, joined with the play-by-play pages
+    import profiles
+    roster = get_json(f"{API}/teams/{TEAM_ID}/roster")["athletes"]
+    profiles.build(records, teams, roster, pw, dict(zip(pw_all["ks"], map(float, pw_all["above"]))), TEAM_ID, now.isoformat(timespec="seconds"))
 
     # The projected bracket page
     pj = sims["projected"]

@@ -11,11 +11,11 @@ SECTIONS = [
     ("index.html", "Home", "home"),
     ("team.html", "Team", "team"),
     ("road.html", "March", "road"),
+    ("roster.html", "Players", "players"),
     ("onoff.html", "Lineups", "lineups"),
     ("shots.html", "Shots", "shots"),
     ("quality.html", "Quality", "quality"),
     ("winprob.html", "Win %", "win"),
-    ("about.html", "Method", "method"),
 ]
 ICONS = {
     "home": '<path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/>',
@@ -25,6 +25,7 @@ ICONS = {
     "quality": '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.3"/>',
     "road": '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>',
     "win": '<path d="M3 14h3.5l2-6 3.5 11 2.5-8 1.5 3H21"/>',
+    "players": '<path d="M8 3.5 4.5 5v5.5L6 12v8.5h12V12l1.5-1.5V5L16 3.5a4 4 0 0 1-8 0z"/><path d="M10.5 11.5h2.2v5"/>',
     "method": '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
 }
 
@@ -46,6 +47,10 @@ PAGES = {
                       data={"road": "data/road.json", "bracket": "data/bracket.json", "usmap": "data/usmap.json"}, params={"city": "", "out": "home", "view": "site"}),
     "wab.html": dict(title="Wins above bubble", desc="Nebraska's projected wins above bubble through Selection Sunday, with seed lines, and a game picker that updates the tournament projection.",
                      data={"wab": "data/wab.json"}, params={"picks": ""}, scripts=["assets/season.js"]),
+    "roster.html": dict(title="Players", desc="Nebraska's roster with season stats: box score, shooting and advanced numbers, with a full profile for every Husker.",
+                        data={"profiles": "data/profiles.json"}, params={}),
+    "player.html": dict(title="Player profile", desc="A Husker's season: box-score stats, national percentiles, shot chart, on/off, passing connections and game log.",
+                        data={"profiles": "data/profiles.json"}, params={}),
     "players.html": dict(title="Player WAB", desc="Nebraska's wins above bubble split among its players: what each Husker has been worth, why, and how he ranks nationally.",
                          data={"players": "data/players.json"}, params={"p": "", "list": "nation"}),
     "bracket.html": dict(title="Projected bracket", desc="The projected NCAA tournament bracket, from thousands of simulated seasons: every region, pod and site, the bubble, and each team's seed and Final Four odds.",
@@ -120,7 +125,7 @@ def script_tags(paths):
 
 def dock_html(current):
     return "".join(
-        f'\n    <a class="dock-link" href="{href}" data-section="{key}"' + (' aria-current="page"' if href == current else "") +
+        f'\n    <a class="dock-link" href="{href}" data-section="{key}"' + (' aria-current="page"' if href == current or (key == "players" and current == "player.html") else "") +
         f'><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[key]}</svg><span>{label}</span></a>'
         for href, label, key in SECTIONS)
 

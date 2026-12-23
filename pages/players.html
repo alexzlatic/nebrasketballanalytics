@@ -105,7 +105,7 @@
       r.append(PV.el('span', null, q.k), t, PV.el('span', 'pv-pv', PV.sg(q.v, 1))); why.appendChild(r);
     });
     why.appendChild(PV.el('p', 'pv-fine', 'Each skill is compared with an average Division I player. "Team play" is what Nebraska does beyond its box scores, such as team defense and tougher opponents, shared equally. "Role" is what his minutes say about him that box scores miss.'));
-    box.append(facts, why); return box;
+    const link = PV.el('a', 'pf-more', `${p.name}'s full profile`); link.href = `player.html#${p.name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`; const left = PV.el('div'); left.append(facts, link); box.append(left, why); return box;
   };
 
   dash.draw('pvMap', {
