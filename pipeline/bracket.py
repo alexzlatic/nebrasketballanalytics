@@ -565,13 +565,13 @@ def run(*, teams, ids, nondi, ratings, n_played, h, sigma, cap, finals, future, 
     res["road"] = road_summary(ids=ids, teams=teams, me=me, team_id=team_id, geo=geo, played=played, reg_wins=reg_wins[:, me] + wins_now, all_wins=reg_wins,
                                neb_line=neb_line, neb_site=neb_site, neb_region=neb_region, neb_best=neb_best, neb_pos=neb_pos,
                                neb_opps={key(g["away"] if g["home"] == team_id else g["home"]) for g in list(finals) + list(future) if team_id in (g["home"], g["away"])},
-                               top16=top16, site_occ=site_occ, reg_occ=reg_occ, opp=opp, region_one=region_one, di=di,
+                               top16=top16, site_occ=site_occ, reg_occ=reg_occ, opp=opp, region_one=region_one, di=di, conf_ix=conf_ix,
                                r0=r0, h=h, sigma=sigma)
     return res
 
 
 def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, neb_line, neb_site, neb_region, neb_best, neb_pos,
-                 top16, site_occ, reg_occ, opp, region_one, di, neb_opps=(), r0=None, h=3.3, sigma=10.5, window_days=14):
+                 top16, site_occ, reg_occ, opp, region_one, di, conf_ix=None, neb_opps=(), r0=None, h=3.3, sigma=10.5, window_days=14):
     """What the simulations say about how Nebraska gets to each city, and which results help."""
     import datetime as dt
     S = len(neb_line)
@@ -617,6 +617,45 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
         cities[city] = {"kind": "region", "region": rg, "p": round(float(m.mean()), 4), **c,
                         "sweet16": round(float((m & (neb_best >= 3)).mean()), 4),
                         "blockers": [{"id": tid(i), "share": round(v / n_other, 3)} for i, v in blk.most_common(6) if i != me]}
+    # Who else is headed where: each place's most likely top-four seeds, over every simulation
+    places = {**{st: (site_occ[st], neb_site == st, FIRST_WEEKEND[st]) for st in FIRST_WEEKEND},
+              **{city: (reg_occ[rg], neb_region == rg, ll) for rg, (city, ll) in REGIONS.items()}}
+    holds = {}
+    for name, (occ, _, _) in places.items():
+        H = holds[name] = np.zeros((S, len(ids)), dtype=bool)
+        for s in range(S):
+            H[s, list(occ[s])] = True
+        p = H.mean(axis=0)
+        cities[name]["field"] = [{"id": tid(i), "p": round(float(p[i]), 4)} for i in np.argsort(-p)[:7] if i != me and p[i] >= 0.03][:5]
+
+    # The teams in the way: how often Nebraska, as a top-four seed, gets a place with each other team in it and
+    # without. A team counts when it is there often enough to measure and costs Nebraska at least 5 points, 1 point once its odds of being there are counted.
+    BLOCK = 0.05
+    def nearest(i):
+        t = ids[i]
+        return min((st for st in FIRST_WEEKEND if t not in HOME_COURT_BAN.get(st, ())), key=lambda st: miles(geo[t], FIRST_WEEKEND[st])) if t in geo else None
+    rivals = {}
+    n_top = int(protected.sum())
+    for name, (_, here_mask, ll) in places.items():
+        H = holds[name]
+        rows = []
+        if n_top >= 400:
+            share = H[protected].mean(axis=0); overall = H.mean(axis=0)
+            for i in np.flatnonzero(share >= 0.05):
+                w, wo = protected & H[:, i], protected & ~H[:, i]
+                if i == me or w.sum() < 100 or wo.sum() < 100:
+                    continue
+                a, b = float(here_mask[w].mean()), float(here_mask[wo].mean())
+                if b - a >= BLOCK and (b - a) * share[i] >= 0.01:
+                    rows.append({"id": tid(i), "p": round(float(overall[i]), 4), "with": round(a, 4), "without": round(b, 4), "cost": float((b - a) * share[i]),
+                                 "mate": bool(conf_ix is not None and conf_ix[i] == conf_ix[me]), "nearest": nearest(i)})
+        rows.sort(key=lambda r: -r.pop("cost"))
+        flagged = {r["id"] for r in rows}
+        for f in cities[name]["field"]:
+            f["block"] = f["id"] in flagged
+        if name in (home_site, REGIONS[home_region][0]):
+            rivals[name] = {"teams": rows[:4], "split": {"top": round(float((here_mask & protected).mean()), 4), "low": round(float((here_mask & ~protected).mean()), 4),
+                                                         "crowded": round(float((protected & ~here_mask).mean()), 4), "other": round(float((~protected & ~here_mask).mean()), 4)}}
     cities["Detroit"] = {"kind": "final", "p": round(float((neb_best >= 5).mean()), 4)}
 
     # What one more win for each team does to Nebraska's odds, holding Nebraska's own results fixed.
@@ -753,7 +792,7 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
     info = {t: {"name": teams[t]["name"], "abbr": teams[t].get("abbr", ""), "color": teams[t].get("color", "#8a919c")} for t in used if t in teams}
     return {"homeSite": home_site, "homeRegion": home_region, "homeRegionCity": REGIONS[home_region][0],
             "outcomes": {"home": round(float(Y["home"].mean()), 4), "top4": round(float(Y["top4"].mean()), 4), "seed": round(float(Y["seed"].mean()), 2)},
-            "cities": cities, "rooting": {"through": end.isoformat(), **rooting}, "season": season, "nebGames": neb_games,
+            "cities": cities, "rivals": rivals, "rooting": {"through": end.isoformat(), **rooting}, "season": season, "nebGames": neb_games,
             "watch": watch, "winsSeed": rows, "opponents": opponents, "regionOne": ones,
             "position": {str(k): round(v / S, 4) for k, v in sorted(pos.items())}, "teams": info, "wabmap": wabmap}
 

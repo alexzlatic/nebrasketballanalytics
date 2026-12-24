@@ -14,6 +14,18 @@
     </div>
   </section>
 
+  <section class="a-card" id="regions" data-chapter="Regions" aria-labelledby="reg-title">
+    <h2 id="reg-title">Who's headed where</h2>
+    <p class="a-sub">The teams most likely to be a top-4 seed in each region. A bigger logo means better odds. A red ring marks a team that makes it harder for Nebraska to be a top-4 seed there.</p>
+    <div class="rd-regs" data-draw="rdRegions"></div>
+    <p class="rd-key"><i></i><span>Makes it harder for Nebraska to land in that region</span></p>
+  </section>
+
+  <section class="a-card" id="rivals" data-chapter="In the way" aria-labelledby="riv-title">
+    <div class="rd-head"><h2 id="riv-title">Who's in the way</h2><div class="a-seg" role="group" aria-label="Place" data-draw="rdPlace"></div></div>
+    <div class="rd-riv" data-draw="rdRivals" aria-live="polite"></div>
+  </section>
+
   <section class="a-card" id="rooting" data-chapter="Rooting guide" aria-labelledby="root-title">
     <div class="rd-head"><h2 id="root-title">Rooting guide</h2><div class="a-seg" role="group" aria-label="Goal" data-draw="rdGoal"></div></div>
     <p class="a-sub" data-draw="rdRootSub">The other games coming up that move Nebraska's odds the most, and who to pull for.</p>
@@ -252,6 +264,84 @@
       }
     }
     el.replaceChildren(...kids);
+  });
+</script>
+
+<script>
+  // The likely top-4 seeds in each region, and the teams that keep Nebraska out of its closest places.
+  dash.draw('rdRegions', (el) => {
+    const d = RD.d(); if (!d || el.dataset.built) return;
+    el.dataset.built = '1';
+    const regs = Object.entries(d.cities).filter(([, v]) => v.kind === 'region' && v.field)
+      .sort((a, b) => (b[1].region === d.homeRegion) - (a[1].region === d.homeRegion) || b[1].p - a[1].p);
+    regs.forEach(([city, v]) => {
+      const box = RD.el('div', 'rd-reg');
+      const head = RD.el('div', 'rd-reg-head');
+      const t = RD.el('div'); t.append(RD.el('b', 'rd-reg-name', v.region), RD.el('span', null, city));
+      const n = RD.el('div', 'rd-reg-neb'); n.append(RD.el('b', null, RD.pct(v.p)), RD.el('span', null, 'Nebraska'));
+      head.append(t, n);
+      const strip = RD.el('ol', 'rd-reg-teams');
+      v.field.forEach((f, i) => {
+        const li = RD.el('li', f.block ? 'block' : null); li.style.setProperty('--i', i);
+        const ring = RD.el('span', 'rd-reg-dot'); const size = Math.round(26 + 34 * Math.sqrt(f.p));
+        ring.style.width = ring.style.height = `${size}px`; ring.appendChild(RD.logo(f.id, Math.round(size * 0.68)));
+        const spot = RD.el('span', 'rd-reg-spot'); spot.appendChild(ring);
+        li.append(spot, RD.el('b', null, RD.pct(f.p)), RD.el('span', 'rd-reg-team', RD.name(f.id)));
+        if (f.block) li.appendChild(RD.el('span', 'sr-only', 'Makes it harder for Nebraska to land here'));
+        strip.appendChild(li);
+      });
+      box.append(head, strip); el.appendChild(box);
+    });
+    RD.onView(el, () => requestAnimationFrame(() => el.classList.add('in')));
+  });
+  window.rdPlaceName = () => { const d = RD.d(); if (!d || !d.rivals) return null; const p = dash.params().place; return d.rivals[p] ? p : d.homeSite; };
+  dash.draw('rdPlace', (el) => {
+    const d = RD.d(); if (!d || !d.rivals) return;
+    if (!el.dataset.built) {
+      el.dataset.built = '1';
+      Object.keys(d.rivals).forEach((v) => { const b = RD.el('button', null, v); b.type = 'button'; b.dataset.v = v; b.addEventListener('click', () => dash.setParams({ place: v })); el.appendChild(b); });
+    }
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === rdPlaceName())));
+  });
+  dash.draw('rdRivals', (el) => {
+    const d = RD.d(); const place = d && rdPlaceName(); if (!place || el.dataset.place === place) return;
+    el.dataset.place = place;
+    const r = d.rivals[place], c = d.cities[place], isSite = c.kind === 'site', s = r.split;
+    const lead = RD.el('p', 'rd-riv-lead', isSite
+      ? `${place} has room for two top-4 seeds, and the better seeds choose first. If two of them take it, Nebraska goes elsewhere.`
+      : `${place} hosts the ${c.region} Regional. The best Big Ten teams are kept in different regions, so one of them here usually sends Nebraska away.`);
+    // Every simulated season, split by whether Nebraska gets here and why not
+    const parts = [
+      ['top', s.top, 'Here as a top-4 seed'], ['low', s.low, 'Here as a lower seed'],
+      ['crowd', s.crowded, isSite ? 'Top-4 seed, but both spots are taken' : 'Top-4 seed, sent to another region'], ['other', s.other, 'Not a top-4 seed, sent elsewhere'],
+    ];
+    const bar = RD.el('div', 'rd-split'); bar.setAttribute('aria-hidden', 'true');
+    const key = RD.el('ul', 'rd-split-key');
+    parts.forEach(([k, v, l]) => {
+      const i = RD.el('i', k); i.style.flexGrow = Math.max(v, 0.004); bar.appendChild(i);
+      const li = RD.el('li'); li.append(RD.el('i', k), RD.el('b', null, RD.pct(v)), RD.el('span', null, l)); key.appendChild(li);
+    });
+    const kids = [lead, bar, key];
+    if (r.teams.length) {
+      const list = RD.el('div', 'rd-riv-list');
+      list.appendChild(RD.el('p', 'rd-kicker', `Nebraska's odds of ${place} as a top-4 seed, with each team there and without`));
+      r.teams.forEach((t) => {
+        const row = RD.el('div', 'rd-riv-row');
+        const who = RD.el('div', 'rd-riv-who'); const tx = RD.el('div');
+        const why = isSite ? (t.nearest === place ? 'its closest city' : t.nearest ? `when ${t.nearest} is full` : '') : (t.mate ? 'a Big Ten team' : '');
+        tx.append(RD.el('b', null, RD.name(t.id)), RD.el('span', null, `Here ${RD.pct(t.p)} of the time${why ? ', ' + why : ''}`));
+        who.append(RD.logo(t.id, 36), tx);
+        const bars = RD.el('div', 'rd-riv-bars');
+        [['With', t.with, 'with'], ['Without', t.without, 'without']].forEach(([l, v, k]) => {
+          const b = RD.el('div', 'rd-riv-bar ' + k); const tr = RD.el('span', 'rd-bar'); const f = RD.el('i'); f.style.setProperty('--w', `${v * 100}%`); tr.appendChild(f);
+          b.append(RD.el('span', null, l), tr, RD.el('b', null, RD.pct(v))); bars.appendChild(b);
+        });
+        row.append(who, bars); list.appendChild(row);
+      });
+      kids.push(list);
+    } else kids.push(RD.el('p', 'rd-city-txt', 'No single team changes these odds much right now.'));
+    el.replaceChildren(...kids);
+    el.classList.remove('in'); RD.onView(el, () => requestAnimationFrame(() => el.classList.add('in')));
   });
 </script>
 
