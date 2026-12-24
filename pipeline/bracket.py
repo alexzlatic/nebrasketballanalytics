@@ -725,7 +725,7 @@ def road_summary(*, ids, teams, me, team_id, geo, played, reg_wins, all_wins, ne
         left[a] += 1; left[b] += 1
     watch = []
     for i in range(T):
-        if i == me or not di[i] or left[i] == 0:
+        if i == me or not di[i] or left[i] == 0 or not contender[i]:  # testing 360+ teams turns up flukes; only contenders can take a spot
             continue
         z = abs(beta["home"][i]) / max(beta_se["home"][i], 1e-9)
         if beta["home"][i] < 0 and z >= 2.5:
