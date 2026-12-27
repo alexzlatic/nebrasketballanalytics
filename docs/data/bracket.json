@@ -7,35 +7,35 @@
   "sites": [
    [
     "Omaha",
-    0.263
+    0.27
    ],
    [
     "Spokane",
-    0.204
+    0.2
    ],
    [
     "Minneapolis",
-    0.152
-   ],
-   [
-    "Sacramento",
-    0.095
+    0.147
    ],
    [
     "Fort Worth",
-    0.091
+    0.097
+   ],
+   [
+    "Sacramento",
+    0.094
    ],
    [
     "Charlotte",
-    0.087
+    0.086
    ],
    [
     "Pittsburgh",
-    0.071
+    0.073
    ],
    [
     "Louisville",
-    0.034
+    0.03
    ]
   ]
  },
@@ -44,22 +44,22 @@
   "sites": [
    [
     "San Antonio",
-    0.318,
+    0.321,
     "South"
    ],
    [
     "Los Angeles",
-    0.243,
+    0.244,
     "West"
    ],
    [
     "New York",
-    0.221,
+    0.226,
     "East"
    ],
    [
     "Kansas City",
-    0.215,
+    0.205,
     "Midwest"
    ]
   ]
@@ -69,15 +69,15 @@
   "p": 0.058,
   "dates": "April 3 and 5"
  },
- "openingRound": 0.032,
+ "openingRound": 0.031,
  "reach": {
   "Field": 0.996,
-  "First Round": 0.982,
-  "Second Round": 0.724,
-  "Sweet 16": 0.351,
+  "First Round": 0.983,
+  "Second Round": 0.726,
+  "Sweet 16": 0.347,
   "Elite Eight": 0.144,
   "Final Four": 0.058,
-  "Title game": 0.023,
-  "Champion": 0.01
+  "Title game": 0.019,
+  "Champion": 0.006
  }
 }
