@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-22T06:39:57+00:00",
+ "updated": "2026-12-30T23:41:18+00:00",
  "source": "ESPN play-by-play",
  "games": [
   {
@@ -105,6 +105,14 @@
    "Opp": "FDU",
    "Site": "Home",
    "Result": "W 99-57"
+  },
+  {
+   "Game": "401926066",
+   "Date": "2026-12-30T19:00Z",
+   "Opponent": "New Haven Chargers",
+   "Opp": "NHVN",
+   "Site": "Home",
+   "Result": "W 93-53"
   }
  ],
  "checks": [
