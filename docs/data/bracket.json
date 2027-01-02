@@ -11,15 +11,15 @@
    ],
    [
     "Spokane",
-    0.204
+    0.205
    ],
    [
     "Minneapolis",
-    0.155
+    0.157
    ],
    [
     "Sacramento",
-    0.101
+    0.1
    ],
    [
     "Fort Worth",
@@ -31,7 +31,7 @@
    ],
    [
     "Pittsburgh",
-    0.069
+    0.067
    ],
    [
     "Louisville",
@@ -44,7 +44,7 @@
   "sites": [
    [
     "San Antonio",
-    0.322,
+    0.324,
     "South"
    ],
    [
@@ -54,7 +54,7 @@
    ],
    [
     "New York",
-    0.221,
+    0.219,
     "East"
    ],
    [
@@ -73,9 +73,9 @@
  "reach": {
   "Field": 0.998,
   "First Round": 0.986,
-  "Second Round": 0.752,
-  "Sweet 16": 0.369,
-  "Elite Eight": 0.146,
+  "Second Round": 0.751,
+  "Sweet 16": 0.371,
+  "Elite Eight": 0.145,
   "Final Four": 0.06,
   "Title game": 0.024,
   "Champion": 0.009
